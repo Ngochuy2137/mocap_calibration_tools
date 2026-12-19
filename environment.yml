@@ -1,0 +1,8 @@
+# Python packages for the tools. Create with:  conda env create -f environment.yml
+name: mocap_calibration_tools
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy
+  - matplotlib

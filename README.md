@@ -1,0 +1,97 @@
+# mocap_calibration_tools
+
+Tools to check and tune an OptiTrack Motive motion capture (mocap) setup. They read the
+VRPN stream of Motive directly, so they need no ROS.
+
+## Table of contents
+
+- [1. Tools](#1-tools)
+- [2. Setup](#2-setup)
+  - [2.1. Before you start](#21-before-you-start)
+  - [2.2. Build and Python environment](#22-build-and-python-environment)
+- [3. mocap_rate_tracking](#3-mocap_rate_tracking)
+  - [3.1. Run it](#31-run-it)
+  - [3.2. Read the window](#32-read-the-window)
+  - [3.3. Output files](#33-output-files)
+
+## 1. Tools
+
+| Folder | What it does |
+|---|---|
+| `mocap_rate_tracking/` | Live view of the frame rate of one rigid body, and maps of where frames are lost. Walk around with the body to find the parts of the area the cameras do not cover well |
+
+## 2. Setup
+
+### 2.1. Before you start
+
+- A Linux computer on the same network as the Motive PC, with a screen (the tool opens a
+  window).
+- In Motive (Streaming pane): "Broadcast Frame Data" on, VRPN streaming on (port 3883),
+  and the rigid body you want to track created and active. The rigid body name must not
+  start with a digit if you also use it with ROS (`vrpn_mocap`).
+- g++, make and git. cmake is used if it is installed; if not, `build.sh` installs it with
+  pip into `build/`.
+- conda (for example Miniforge), for the Python packages.
+
+### 2.2. Build and Python environment
+
+Run once, from the root of this repository:
+
+```bash
+bash build.sh
+conda env create -f environment.yml
+```
+
+`build.sh` downloads the VRPN source into `build/vrpn`, builds it, and writes
+`build/vrpn_stream`. Expected last line: `Built .../build/vrpn_stream`. If you already have
+a VRPN source checkout, set `VRPN_SRC` to it to skip the download, for example
+`VRPN_SRC=$(pwd)` in that checkout.
+
+`environment.yml` makes the conda environment `mocap_calibration_tools` (Python, numpy,
+matplotlib).
+
+## 3. mocap_rate_tracking
+
+### 3.1. Run it
+
+From the root of this repository:
+
+```bash
+conda activate mocap_calibration_tools
+python3 mocap_rate_tracking/mocap_rate_tracking.py --body box --server 192.168.1.10
+```
+
+`--body` is the rigid body name in Motive and `--server` the IP address of the Motive PC.
+`--fps` is the Motive frame rate (default 120). A window opens and updates 10 times per
+second. Walk slowly with the rigid body through the whole area you need, at every height
+you need (for a thrown box: also low, near the floor, where it is caught).
+
+Keys in the window: `c` clears the maps (start a new survey, for example after moving a
+camera), `s` saves a picture. Close the window, or press Ctrl+C in the terminal, to stop.
+
+### 3.2. Read the window
+
+- **Top left, rate line:** frames received per second over the last 30 s. It should stay
+  on the dashed line (the Motive frame rate). A drop means Motive lost the body there.
+- **Top right, state:** `OK`, `LOW RATE` (under 95% of the frame rate) or `NO DATA` (no
+  frame for more than 0.2 s), the frames and lost frames so far, and the last position.
+- **Bottom, three maps:** the path seen from the top (x-y) and from two sides (y-z, x-z).
+  Each point is coloured by the share of frames received in the 0.25 s before it: green
+  95% or more, yellow 60-95%, red under 60%. A red cross is the last position seen before
+  a gap; the longer the gap, the bigger the cross. The black circle is the body now.
+
+Areas with yellow or red points and crosses are covered badly: turn or move cameras
+toward them, or add markers to the body, then press `c` and walk the area again.
+
+Lost frames are found from the Motive frame times, so they show what Motive did not
+send. A slow network shows as a lower rate line without crosses.
+
+### 3.3. Output files
+
+Each run writes to `recordings/` (not in git):
+
+- `mocap_rate_tracking_<date>_<time>.csv`: every frame, with the columns `stamp` (time
+  Motive took the frame, Motive PC clock), `receive` (time this computer got it), `x, y, z`
+  (m) and `qx, qy, qz, qw` (orientation);
+- `mocap_rate_tracking_<date>_<time>.png`: a picture of the window when the run stopped,
+  and one more picture each time you press `s`.

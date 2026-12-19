@@ -1,0 +1,279 @@
+"""Live view of the mocap frame rate of one Motive rigid body, and of where frames are lost.
+
+Walk around the capture area with the rigid body (for example the box). The window shows:
+- the frame rate over the last 30 s (expected: the Motive frame rate, 120 Hz);
+- the current state: rate, frames lost, last position;
+- three maps of the path (top view x-y, side views y-z and x-z). Each point is coloured by
+  the share of frames received around it: good (95% or more), low (60 to 95%), bad (under
+  60%). A cross marks the last position seen before a gap; a bigger cross is a longer gap.
+So the maps show which parts of the area the cameras do not cover well.
+
+Keys in the window: "c" clears the maps (start a new survey), "s" saves a picture.
+Closing the window or Ctrl+C stops it. Every frame is saved to
+recordings/mocap_rate_tracking_<date>_<time>.csv, and a picture of the window to the same
+name with .png. Positions are in Motive coordinates (z up when Motive "Up Axis" is Z).
+
+Needs build/vrpn_stream (run build.sh first), numpy and matplotlib. Example, from the root
+of this repository:
+  python3 mocap_rate_tracking/mocap_rate_tracking.py --body box --server 192.168.1.10
+"""
+import argparse
+import collections
+import datetime
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+INK, INK2, GRID = "#191919", "#666666", "#e5e5e5"
+BLUE = "#257de0"
+GOOD, LOW, BAD = "#0aac23", "#fbb315", "#dc3c3d"
+QUALITY_WINDOW = 0.25   # s: share of frames received in this window gives the colour of a point
+RATE_WINDOW = 0.5       # s: the rate line is the number of frames received in this window
+HISTORY = 30.0          # s shown in the rate chart
+
+
+class Stream:
+    """Runs vrpn_stream and keeps every frame (stamp, receive, x, y, z, qx, qy, qz, qw)."""
+
+    def __init__(self, binary, target, csv_path):
+        self.rows, self.lock = [], threading.Lock()
+        self.csv = open(csv_path, "w")
+        self.csv.write("stamp,receive,x,y,z,qx,qy,qz,qw\n")
+        self.proc = subprocess.Popen([str(binary), target], stdout=subprocess.PIPE, text=True, bufsize=1)
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.proc.stdout:
+            try:
+                row = tuple(float(v) for v in line.split(","))
+            except ValueError:
+                continue
+            if len(row) != 9:
+                continue
+            self.csv.write(line)
+            with self.lock:
+                self.rows.append(row)
+
+    def take(self, start):
+        with self.lock:
+            return self.rows[start:]
+
+    def stop(self):
+        if self.proc.poll() is None:
+            self.proc.send_signal(signal.SIGINT)
+            try:
+                self.proc.wait(2)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        self.csv.close()
+
+
+class Survey:
+    """Frame counts, lost frames and the coloured path, updated from new frames."""
+
+    def __init__(self, fps):
+        self.period = 1.0 / fps
+        self.recent_stamps = collections.deque()
+        self.recv = collections.deque()
+        self.rate_t, self.rate_hz = collections.deque(), collections.deque()
+        self.frames = self.lost = 0
+        self.last = self.first = None
+        self.clear_maps()
+
+    def clear_maps(self):
+        self.points = {GOOD: [], LOW: [], BAD: []}
+        self.gaps = []   # (x, y, z, lost frames)
+
+    def add(self, rows):
+        for r in rows:
+            stamp, recv, pos = r[0], r[1], r[2:5]
+            if self.last is not None:
+                gap = stamp - self.last[0]
+                if gap > 1.5 * self.period:
+                    n = int(round(gap / self.period - 1))
+                    self.lost += n
+                    self.gaps.append((*self.last[2:5], n))
+            self.recent_stamps.append(stamp)
+            while self.recent_stamps and self.recent_stamps[0] <= stamp - QUALITY_WINDOW:
+                self.recent_stamps.popleft()
+            if self.first is None:
+                self.first = stamp
+            span = min(QUALITY_WINDOW, stamp - self.first + self.period)  # shorter window at the start
+            share = len(self.recent_stamps) * self.period / span
+            colour = GOOD if share >= 0.95 else LOW if share >= 0.6 else BAD
+            self.points[colour].append(pos)
+            self.recv.append(recv)
+            self.frames += 1
+            self.last = r
+
+    def sample_rate(self, now):
+        while self.recv and self.recv[0] <= now - RATE_WINDOW:
+            self.recv.popleft()
+        hz = len(self.recv) / RATE_WINDOW
+        self.rate_t.append(now)
+        self.rate_hz.append(hz)
+        while self.rate_t and self.rate_t[0] < now - HISTORY:
+            self.rate_t.popleft()
+            self.rate_hz.popleft()
+        return hz
+
+
+def build_window(plt, args):
+    plt.rcParams.update({"font.size": 11, "text.color": INK, "axes.labelcolor": INK, "xtick.color": INK2,
+                         "ytick.color": INK2, "axes.edgecolor": "#bbbbbb", "axes.titleweight": "bold",
+                         "axes.titlelocation": "left", "axes.titlesize": 12})
+    fig = plt.figure(figsize=(15, 9))
+    fig.canvas.manager.set_window_title(f"mocap_rate_tracking: {args.body}@{args.server}")
+    g = fig.add_gridspec(2, 3, height_ratios=[1, 1.5])
+    ax_rate, ax_state = fig.add_subplot(g[0, :2]), fig.add_subplot(g[0, 2])
+    views = [(fig.add_subplot(g[1, 0]), 0, 1, "Top view x-y (m)"),
+             (fig.add_subplot(g[1, 1]), 1, 2, "Side view y-z (m)"),
+             (fig.add_subplot(g[1, 2]), 0, 2, "Side view x-z (m)")]
+    for ax in [ax_rate] + [v[0] for v in views]:
+        ax.grid(True, color=GRID, lw=0.8)
+        ax.set_axisbelow(True)
+        for s in ("top", "right"):
+            ax.spines[s].set_visible(False)
+    ax_rate.set_title(f"Frames received per second (Hz), last {HISTORY:.0f} s")
+    ax_rate.axhline(args.fps, color=INK2, lw=1, ls="--")
+    ax_rate.text(0.0, args.fps, f" expected {args.fps:.0f} Hz", transform=ax_rate.get_yaxis_transform(),
+                 va="bottom", fontsize=10, color=INK2)
+    ax_rate.set_ylim(0, args.fps * 1.25)
+    ax_rate.set_xlim(-HISTORY, 0)
+    ax_rate.set_xlabel("time (s, 0 = now)")
+    (rate_line,) = ax_rate.plot([], [], color=BLUE, lw=2)
+    ax_state.axis("off")
+    state = ax_state.text(0.0, 1.0, "", va="top", ha="left", fontsize=12, family="monospace",
+                          transform=ax_state.transAxes)
+    artists = []
+    for ax, i, j, title in views:
+        ax.set_title(title)
+        ax.set_xlabel("xyz"[i] + " (m)")
+        ax.set_ylabel("xyz"[j] + " (m)")
+        dots = {c: ax.scatter([], [], s=6, color=c, lw=0, label=l) for c, l in
+                ((GOOD, "good (95% or more)"), (LOW, "low (60-95%)"), (BAD, "bad (under 60%)"))}
+        cross = ax.scatter([], [], marker="x", color=BAD, lw=2, label="last seen before a gap")
+        (now,) = ax.plot([], [], "o", ms=12, mfc="none", mec=INK, mew=2, label="now")
+        artists.append((ax, i, j, dots, cross, now))
+    artists[0][0].legend(loc="upper left", fontsize=9, frameon=True, framealpha=0.85, markerscale=1.5)
+    fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Keys: c = clear maps, "
+             "s = save picture. Close the window to stop.", fontsize=10, color=INK2)
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    return fig, rate_line, state, artists
+
+
+def draw(survey, now, hz, rate_line, state, artists, fps):
+    t = np.array(survey.rate_t) - now
+    rate_line.set_data(t, np.array(survey.rate_hz))
+    since = now - survey.last[1] if survey.last is not None else None
+    if survey.last is None:
+        status = "WAITING: no frame yet"
+    elif since > 0.2:
+        status = f"NO DATA for {since:.1f} s"
+    elif hz < 0.95 * fps:
+        status = "LOW RATE"
+    else:
+        status = "OK"
+    total = survey.frames + survey.lost
+    lines = [f"state   {status}", f"rate    {hz:6.1f} Hz (last {RATE_WINDOW:.1f} s)",
+             f"frames  {survey.frames}", f"lost    {survey.lost}" + (f" ({100 * survey.lost / total:.1f}%)" if total else ""),
+             f"gaps    {len(survey.gaps)} (on the maps)"]
+    if survey.last is not None:
+        x, y, z = survey.last[2:5]
+        lines.append(f"last    x {x:.2f}  y {y:.2f}  z {z:.2f} m")
+    state.set_text("\n".join(lines))
+    state.set_color(INK)
+    every = []
+    for c, pts in survey.points.items():
+        a = np.array(pts) if pts else np.zeros((0, 3))
+        every.append(a)
+    allp = np.vstack(every + [np.zeros((0, 3))])
+    gaps = np.array(survey.gaps) if survey.gaps else np.zeros((0, 4))
+    for ax, i, j, dots, cross, nowmark in artists:
+        for (c, d), a in zip(dots.items(), every):
+            step = 3 if c == GOOD and len(a) > 6000 else 1
+            d.set_offsets(a[::step, [i, j]] if len(a) else np.zeros((0, 2)))
+        cross.set_offsets(gaps[:, [i, j]] if len(gaps) else np.zeros((0, 2)))
+        cross.set_sizes(30 + 4 * np.minimum(gaps[:, 3], 100) if len(gaps) else [])
+        if survey.last is not None:
+            nowmark.set_data([survey.last[2 + i]], [survey.last[2 + j]])
+        if len(allp):
+            lo, hi = allp[:, [i, j]].min(0) - 0.3, allp[:, [i, j]].max(0) + 0.3
+            ax.set_xlim(lo[0], hi[0])
+            ax.set_ylim(lo[1], hi[1])
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--body", default="box", help="rigid body name in Motive (default: box)")
+    p.add_argument("--server", default="192.168.1.10", help="Motive PC IP address (default: 192.168.1.10)")
+    p.add_argument("--fps", type=float, default=120.0, help="Motive frame rate (default: 120)")
+    p.add_argument("--out", default=str(ROOT / "recordings"), help="folder for the CSV and picture")
+    p.add_argument("--headless", type=float, default=0.0,
+                   help="no window: run this many seconds, then save the picture (for tests)")
+    args = p.parse_args()
+
+    import matplotlib
+    if args.headless:
+        matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    binary = ROOT / "build" / "vrpn_stream"
+    if not binary.is_file():
+        sys.exit(f"{binary} is missing: run build.sh first")
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    base = out / datetime.datetime.now().strftime("mocap_rate_tracking_%Y%m%d_%H%M%S")
+    stream = Stream(binary, f"{args.body}@{args.server}", base.with_suffix(".csv"))
+    survey = Survey(args.fps)
+    fig, rate_line, state, artists = build_window(plt, args)
+    seen = 0
+
+    def update(_=None):
+        nonlocal seen
+        rows = stream.take(seen)
+        seen += len(rows)
+        survey.add(rows)
+        now = time.monotonic()
+        hz = survey.sample_rate(now)
+        draw(survey, now, hz, rate_line, state, artists, args.fps)
+
+    def on_key(event):
+        if event.key == "c":
+            survey.clear_maps()
+        elif event.key == "s":
+            name = base.parent / (base.name + datetime.datetime.now().strftime("_%H%M%S") + ".png")
+            fig.savefig(name, dpi=110)
+            print(f"saved {name}")
+
+    print(f"Reading {args.body}@{args.server}. Saving frames to {base.with_suffix('.csv')}")
+    try:
+        if args.headless:
+            end = time.monotonic() + args.headless
+            while time.monotonic() < end:
+                time.sleep(0.1)
+                update()
+        else:
+            from matplotlib.animation import FuncAnimation
+            fig.canvas.mpl_connect("key_press_event", on_key)
+            anim = FuncAnimation(fig, update, interval=100, cache_frame_data=False)
+            plt.show()
+            del anim
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stream.stop()
+        update()
+        fig.savefig(base.with_suffix(".png"), dpi=110)
+        print(f"{survey.frames} frames, {survey.lost} lost. Saved {base.with_suffix('.csv')} "
+              f"and {base.with_suffix('.png')}")
+
+
+if __name__ == "__main__":
+    main()
