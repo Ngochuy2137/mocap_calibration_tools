@@ -18,9 +18,8 @@ Buttons (and keys):
   new folder recordings/saves/<date>_<time>/ (data.csv, window.png, info.json).
 - "Browse saves": a window that lists the saved folders, shows their pictures, and can
   rename or delete them.
-Closing the window or Ctrl+C stops it. As a backup, every frame of the whole run is also
-saved to recordings/full_runs/<date>_<time>.csv (clearing does not change this file), with
-a picture of the window at the end. Positions are in Motive coordinates (z up when Motive "Up Axis" is Z).
+Closing the window or Ctrl+C stops it. Only saved data is kept: frames that were not saved
+before a clear or before the stop are dropped. Positions are in Motive coordinates (z up when Motive "Up Axis" is Z).
 
 Needs build/vrpn_stream (run build.sh first), numpy and matplotlib. Example, from the root
 of this repository:
@@ -43,6 +42,7 @@ import save_browser   # same folder as this script
 ROOT = Path(__file__).resolve().parent.parent
 INK, INK2, GRID = "#191919", "#666666", "#e5e5e5"
 BLUE = "#257de0"
+BUTTON_EDGE = "#767676"
 GOOD, LOW, BAD = "#0aac23", "#fbb315", "#dc3c3d"
 QUALITY_WINDOW = 0.25   # s: share of frames received in this window gives the colour of a point
 RATE_WINDOW = 0.5       # s: the rate line is the number of frames received in this window
@@ -50,12 +50,10 @@ HISTORY = 30.0          # s shown in the rate chart
 
 
 class Stream:
-    """Runs vrpn_stream and keeps every frame (stamp, receive, x, y, z, qx, qy, qz, qw)."""
+    """Runs vrpn_stream and keeps the frames (stamp, receive, x, y, z, qx, qy, qz, qw) in memory."""
 
-    def __init__(self, binary, target, csv_path):
+    def __init__(self, binary, target):
         self.rows, self.lock = [], threading.Lock()
-        self.csv = open(csv_path, "w")
-        self.csv.write("stamp,receive,x,y,z,qx,qy,qz,qw\n")
         self.proc = subprocess.Popen([str(binary), target], stdout=subprocess.PIPE, text=True, bufsize=1)
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -67,9 +65,13 @@ class Stream:
                 continue
             if len(row) != 9:
                 continue
-            self.csv.write(line)
             with self.lock:
                 self.rows.append(row)
+
+    def drop(self, n):
+        """Forget the first n frames (after a clear), so memory does not grow."""
+        with self.lock:
+            del self.rows[:n]
 
     def take(self, start):
         with self.lock:
@@ -82,7 +84,6 @@ class Stream:
                 self.proc.wait(2)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
-        self.csv.close()
 
 
 class Survey:
@@ -171,7 +172,7 @@ def build_window(plt, args):
     ax_rate.set_title(f"Frames received per second (Hz), last {HISTORY:.0f} s")
     ax_rate.axhline(args.fps, color=INK2, lw=1, ls="--")
     ax_rate.text(0.0, args.fps, f" expected {args.fps:.0f} Hz", transform=ax_rate.get_yaxis_transform(),
-                 va="bottom", fontsize=10, color=INK2)
+                 va="bottom", fontsize=11, color=INK2)
     ax_rate.set_ylim(0, args.fps * 1.25)
     ax_rate.set_xlim(-HISTORY, 0)
     ax_rate.tick_params(labelbottom=False)
@@ -184,7 +185,7 @@ def build_window(plt, args):
     hover = {"t": None, "lines": [], "texts": []}
     for ax in (ax_rate, ax_z):
         hover["lines"].append(ax.axvline(0, color=INK, lw=1, visible=False))
-        hover["texts"].append(ax.text(0.01, 0.05, "", transform=ax.transAxes, fontsize=10, family="monospace",
+        hover["texts"].append(ax.text(0.01, 0.05, "", transform=ax.transAxes, fontsize=11, family="monospace",
                                       va="bottom", ha="left", visible=False,
                                       bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#bbbbbb", alpha=0.9)))
     ax_state.axis("off")
@@ -208,16 +209,19 @@ def build_window(plt, args):
                Line2D([], [], marker="x", ls="none", ms=6, mew=1.5, color=BAD, label="last point before a gap"),
                Line2D([], [], marker="o", ls="none", ms=6, mfc="none", mec=INK, mew=1.2, label="body now")]
     # The legend sits in the state panel, so it does not cover the small maps.
-    ax_state.legend(handles=handles, loc="center left", fontsize=9, frameon=True, framealpha=0.85,
-                         title="Frames received (last 0.25 s)", title_fontsize=9, alignment="left")
+    ax_state.legend(handles=handles, loc="center left", fontsize=11, frameon=True, framealpha=0.85,
+                    title="Frames received (last 0.25 s)", title_fontsize=11, alignment="left")
     fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Keys: c = clear, "
              "s = save. Mouse over a time chart = values at that time. Close the window to stop.",
-             fontsize=10, color=INK2)
+             fontsize=11, color=INK2)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     box = ax_state.get_position()
-    ax_clear = fig.add_axes((box.x0, box.y0, 0.085, 0.05))
-    ax_save = fig.add_axes((box.x0 + 0.09, box.y0, 0.085, 0.05))
-    ax_browse = fig.add_axes((box.x0 + 0.18, box.y0, 0.085, 0.05))
+    ax_clear = fig.add_axes((box.x0, box.y0, 0.08, 0.05))
+    ax_save = fig.add_axes((box.x0 + 0.087, box.y0, 0.08, 0.05))
+    ax_browse = fig.add_axes((box.x0 + 0.174, box.y0, 0.08, 0.05))
+    for ax in (ax_clear, ax_save, ax_browse):   # button border: 4.5:1 contrast on white
+        for spine in ax.spines.values():
+            spine.set_edgecolor(BUTTON_EDGE)
     return fig, (rate_line, z_dots, hover), state, artists, (ax_clear, ax_save, ax_browse)
 
 
@@ -314,7 +318,7 @@ def main():
     p.add_argument("--server", default="192.168.1.10", help="Motive PC IP address (default: 192.168.1.10)")
     p.add_argument("--fps", type=float, default=120.0, help="Motive frame rate (default: 120)")
     p.add_argument("--out", default=str(ROOT / "recordings"),
-                   help="folder for the saves (saves/) and the whole-run backups (full_runs/)")
+                   help="folder for the saves (one sub-folder per save in saves/)")
     p.add_argument("--headless", type=float, default=0.0,
                    help="no window: run this many seconds, then save the picture (for tests)")
     args = p.parse_args()
@@ -328,9 +332,7 @@ def main():
         sys.exit(f"{binary} is missing: run build.sh first")
     out = Path(args.out)
     saves_dir = out / "saves"
-    (out / "full_runs").mkdir(parents=True, exist_ok=True)
-    base = out / "full_runs" / datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    stream = Stream(binary, f"{args.body}@{args.server}", base.with_suffix(".csv"))
+    stream = Stream(binary, f"{args.body}@{args.server}")
     survey = Survey(args.fps)
     fig, lines, state, artists, (ax_clear, ax_save, ax_browse) = build_window(plt, args)
     from matplotlib.widgets import Button
@@ -338,7 +340,6 @@ def main():
     save_button = Button(ax_save, "Save data", color="#f0f0f0", hovercolor="#dcdcdc")
     browse_button = Button(ax_browse, "Browse saves", color="#f0f0f0", hovercolor="#dcdcdc")
     seen = 0
-    clear_from = 0   # index of the first frame after the last clear
 
     def update(_=None):
         nonlocal seen
@@ -350,8 +351,9 @@ def main():
         draw(survey, now, hz, lines, state, artists, args.fps)
 
     def clear(_=None):
-        nonlocal clear_from
-        clear_from = seen
+        nonlocal seen
+        stream.drop(seen)   # frames shown so far are not needed any more
+        seen = 0
         survey.clear()
         survey.message = ""
         print("cleared old data")
@@ -359,7 +361,7 @@ def main():
     def save(_=None):
         """Save the frames since the last clear (CSV) and a picture of the window (PNG)."""
         update()
-        rows = stream.take(clear_from)[:seen - clear_from]   # the frames shown in the window
+        rows = stream.take(0)[:seen]   # the frames shown in the window (since the last clear)
         folder = save_browser.new_save(saves_dir, rows, survey.frames, survey.lost)
         survey.message = f"saved {len(rows)} frames to\nsaves/{folder.name}/"
         now = time.monotonic()   # redraw with the message, without taking new frames
@@ -395,7 +397,7 @@ def main():
         elif event.key == "s":
             save()
 
-    print(f"Reading {args.body}@{args.server}. Saving frames to {base.with_suffix('.csv')}")
+    print(f"Reading {args.body}@{args.server}. Saves go to {saves_dir}/")
     try:
         if args.headless:
             end = time.monotonic() + args.headless
@@ -412,10 +414,9 @@ def main():
         pass
     finally:
         stream.stop()
-        update()
-        fig.savefig(base.with_suffix(".png"), dpi=110)
-        print(f"{survey.frames} frames, {survey.lost} lost. Saved {base.with_suffix('.csv')} "
-              f"and {base.with_suffix('.png')}")
+        if args.headless:   # test run: keep what was received
+            save()
+        print(f"stopped: {survey.frames} frames, {survey.lost} lost since the last clear")
 
 
 if __name__ == "__main__":

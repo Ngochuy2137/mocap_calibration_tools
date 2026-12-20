@@ -88,9 +88,9 @@ Three buttons sit at the right, under the state text:
   frames and lost percent), shows the picture of the selected one, and has the buttons
   **Rename**, **Delete** (asks first), **Open folder** and **Refresh**.
 
-As a backup, every frame of the whole run is also saved to
-`recordings/full_runs/<date>_<time>.csv` (clearing does not change this file), with a
-picture of the window when it stops.
+Only saved data is kept. Frames that you did not save before a clear, or before you stop
+the tool, are dropped. So press **Save data** before **Clear old data** if you want to keep
+the last survey.
 
 Close the window, or press Ctrl+C in the terminal, to stop.
 
