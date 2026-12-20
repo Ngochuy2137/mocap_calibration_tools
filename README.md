@@ -91,7 +91,7 @@ keeps every frame. The key `s` saves a picture. Close the window, or press Ctrl+
   shows the time, the rate and the height z at that time.
 - **Top right, state:** `OK`, `LOW RATE` (under 95% of the frame rate) or `NO DATA` (no
   frame for more than 0.2 s), the frames and lost frames so far, and the last position.
-- **Bottom, three maps:** the path seen from the top (x-y) and from two sides (y-z, x-z).
+- **Bottom, three small maps (help only; the two time charts are the main view):** the path seen from the top (x-y) and from two sides (y-z, x-z).
   Each point is coloured by the share of frames received in the 0.25 s before it: green
   95% or more, yellow 60-95%, red under 60%. A red cross is the last position seen before
   a gap; the longer the gap, the bigger the cross. The black circle is the body now.

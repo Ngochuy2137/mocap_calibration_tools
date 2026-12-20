@@ -143,8 +143,9 @@ def build_window(plt, args):
                          "axes.titlelocation": "left", "axes.titlesize": 12})
     fig = plt.figure(figsize=(15, 11))
     fig.canvas.manager.set_window_title(f"mocap_rate_tracking: {args.body}@{args.server}")
-    # Rows: rate chart, height chart (same size, same time axis), then the three maps.
-    g = fig.add_gridspec(3, 3, height_ratios=[1, 1, 1.6])
+    # Rows: rate chart, height chart (the main charts: same size, same time axis), then three
+    # smaller maps.
+    g = fig.add_gridspec(3, 3, height_ratios=[1.35, 1.35, 1])
     ax_rate, ax_state = fig.add_subplot(g[0, :2]), fig.add_subplot(g[0:2, 2])
     ax_z = fig.add_subplot(g[1, :2], sharex=ax_rate)
     views = [(fig.add_subplot(g[2, 0]), 0, 1, "Top view x-y (m)"),
@@ -194,7 +195,8 @@ def build_window(plt, args):
                Line2D([], [], color=BAD, label="under 60%", **dot),
                Line2D([], [], marker="x", ls="none", ms=6, mew=1.5, color=BAD, label="last point before a gap"),
                Line2D([], [], marker="o", ls="none", ms=6, mfc="none", mec=INK, mew=1.2, label="body now")]
-    artists[0][0].legend(handles=handles, loc="upper left", fontsize=9, frameon=True, framealpha=0.85,
+    # The legend sits in the state panel, so it does not cover the small maps.
+    ax_state.legend(handles=handles, loc="center left", fontsize=9, frameon=True, framealpha=0.85,
                          title="Frames received (last 0.25 s)", title_fontsize=9, alignment="left")
     fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Clear button or key c = "
              "remove old data, key s = save picture. Mouse over a time chart = values at that time. Close the window to stop.", fontsize=10, color=INK2)
