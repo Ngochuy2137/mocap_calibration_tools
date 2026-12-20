@@ -9,23 +9,30 @@ VRPN stream of Motive directly, so they need no ROS.
 - [2. Setup](#2-setup)
   - [2.1. Before you start](#21-before-you-start)
   - [2.2. Build and Python environment](#22-build-and-python-environment)
-- [3. mocap_rate_tracking](#3-mocap_rate_tracking)
-  - [3.1. Run it](#31-run-it)
-  - [3.2. Read the window](#32-read-the-window)
-  - [3.3. Output files](#33-output-files)
+- [3. mocap_rate_tracking (web page)](#3-mocap_rate_tracking-web-page)
+  - [3.1. Set the password (once)](#31-set-the-password-once)
+  - [3.2. Run it](#32-run-it)
+  - [3.3. Open the page](#33-open-the-page)
+  - [3.4. Read the page](#34-read-the-page)
+  - [3.5. Saved files](#35-saved-files)
+- [4. Old window version (mocap_rate_tracking.py)](#4-old-window-version-mocap_rate_trackingpy)
+  - [4.1. Run it](#41-run-it)
+  - [4.2. Read the window](#42-read-the-window)
+  - [4.3. Output files](#43-output-files)
 
 ## 1. Tools
 
 | Folder | What it does |
 |---|---|
-| `mocap_rate_tracking/` | Live view of the frame rate of one rigid body, and maps of where frames are lost. Walk around with the body to find the parts of the area the cameras do not cover well |
+| `mocap_rate_tracking/` | Live frame rate of one rigid body and maps of where frames are lost, as a web page (`mocap_rate_web.py`). Walk around with the body to find the parts of the area the cameras do not cover well. Saves surveys and shows them again |
 
 ## 2. Setup
 
 ### 2.1. Before you start
 
-- A Linux computer on the same network as the Motive PC, with a screen (the tool opens a
-  window).
+- A Linux computer on the same network as the Motive PC (here: the tool computer, 192.168.1.20). The
+  tool runs there; you look at it in a web browser on that computer or on another
+  computer of the mocap network.
 - In Motive (Streaming pane): "Broadcast Frame Data" on, VRPN streaming on (port 3883),
   and the rigid body you want to track created and active. The rigid body name must not
   start with a digit if you also use it with ROS (`vrpn_mocap`).
@@ -48,11 +55,113 @@ a VRPN source checkout, set `VRPN_SRC` to it to skip the download, for example
 `VRPN_SRC=$(pwd)` in that checkout.
 
 `environment.yml` makes the conda environment `mocap_calibration_tools` (Python, numpy,
-matplotlib).
+matplotlib, Tk). The web version (section 3) uses only Python's standard library; numpy,
+matplotlib and Tk are for the old window version (section 4).
 
-## 3. mocap_rate_tracking
+If conda is not loaded in your shell (`conda: command not found`), call the Python of the
+environment directly, for example `~/miniforge3/envs/mocap_calibration_tools/bin/python`
+for a Miniforge install in the home folder. The commands below use `python3` for short.
 
-### 3.1. Run it
+## 3. mocap_rate_tracking (web page)
+
+The tool runs on the computer that receives the Motive stream (the tool computer) and shows a web page.
+Only computers of the mocap network (192.168.1.0/24) and the tool computer itself can open it, and
+only after login with a password.
+
+### 3.1. Set the password (once)
+
+From the root of this repository:
+
+```bash
+python3 mocap_rate_tracking/mocap_rate_web.py --set-password
+```
+
+It asks for the password twice and stores only a salted hash in
+`~/.config/mocap_calibration_tools/web_password` (not in this repository). Run it again
+to change the password; people who are logged in stay logged in until they log out or
+for 12 hours.
+
+### 3.2. Run it
+
+From the root of this repository, on the tool computer:
+
+```bash
+python3 mocap_rate_tracking/mocap_rate_web.py --body box --server 192.168.1.10
+```
+
+Expected output: `Reading box@192.168.1.10. Open http://localhost:8780 ...`. Press Ctrl+C
+to stop. Options:
+
+- `--body`: rigid body name in Motive; `--server`: IP address of the Motive PC;
+- `--fps`: Motive frame rate (default 120);
+- `--port`: web port (default 8780);
+- `--allow`: networks that may open the page (default `192.168.1.0/24`; the tool computer itself is
+  always allowed). Other computers get "403 Forbidden".
+
+### 3.3. Open the page
+
+- On the tool computer: http://localhost:8780
+- On another computer of the mocap network: http://192.168.1.20:8780
+
+Log in with the password. Everyone who is logged in sees the same live survey and can
+press Save, Clear, Rename and Delete.
+
+Note: the page uses plain HTTP, so the password is sent unencrypted inside the mocap
+network. Do not reuse an important password. If a firewall on the tool computer blocks the port, allow
+it only from the mocap network, for example
+`sudo ufw allow from 192.168.1.0/24 to any port 8780 proto tcp`.
+
+### 3.4. Read the page
+
+**Live** tab:
+
+- **Status (top bar):** `OK`, `LOW RATE` (under 95% of the frame rate) or `NO DATA` (no
+  frame for more than 0.2 s).
+- **Frames received per second:** the last 30 s. It should stay on the dashed line (the
+  Motive frame rate). A drop means Motive lost the body.
+- **Height z of the body:** on the same time axis. Each point is coloured by the share of
+  frames received in the 0.25 s before it: green 95% or more, yellow 60-95%, red under
+  60%. A hole is a time with no frames.
+- **Mouse on a time chart:** a vertical line marks that time on both charts, and the
+  lower left corner shows the rate and the height at that time.
+- **Three small maps** (top view x-y, side views y-z and x-z, 1:1 scale): where the body
+  went since the last clear, with the same colours. A red cross is the last position seen
+  before a gap; a bigger cross is a longer gap. The black ring is the body now.
+- **Right side:** rate, lost frames, frames, gaps and last position since the last clear;
+  the buttons:
+  - **Save data** (key `s`): saves the frames since the last clear. Type a name first if
+    you want one (letters, digits, `.`, `_`, `-`); without a name the folder is
+    `<date>_<time>`.
+  - **Clear old data** (key `c`): starts a new survey. Frames that were not saved are
+    dropped, so press Save first if you want to keep them.
+
+Walk slowly with the rigid body through the whole area you need, at every height you need
+(for a thrown box: also low, near the floor, where it is caught). Areas with yellow or red
+points and crosses are covered badly: turn or move cameras toward them, or add markers to
+the body, then press Clear and walk the area again.
+
+Lost frames are found from the Motive frame times, so they show what Motive did not send.
+A slow network shows as a lower rate line without crosses.
+
+**Saved surveys** tab: the list of saves (newest first, with frames, lost percent and
+duration). Select one to see its charts (time from the start of the save). The buttons
+**Rename**, **Download CSV** and **Delete** (asks first) act on the selected save.
+
+### 3.5. Saved files
+
+Each save is a folder `recordings/saves/<name>/` (not in git):
+
+- `data.csv`: one row per frame: `stamp` (time Motive took the frame, Motive PC clock),
+  `receive` (time this computer got it), `x, y, z` (m), `qx, qy, qz, qw` (orientation);
+- `info.json`: save time, frames, lost frames, lost percent, duration (s);
+- `window.png`: only in saves made by the old window version.
+
+## 4. Old window version (mocap_rate_tracking.py)
+
+This matplotlib window version will be removed once the web version (section 3) is
+confirmed to work well. It reads the same stream and writes the same save folders.
+
+### 4.1. Run it
 
 From the root of this repository:
 
@@ -95,7 +204,7 @@ the last survey.
 
 Close the window, or press Ctrl+C in the terminal, to stop.
 
-### 3.2. Read the window
+### 4.2. Read the window
 
 - **Top left, rate line:** frames received per second over the last 30 s. It should stay
   on the dashed line (the Motive frame rate). A drop means Motive lost the body there.
@@ -118,12 +227,6 @@ toward them, or add markers to the body, then press `c` and walk the area again.
 Lost frames are found from the Motive frame times, so they show what Motive did not
 send. A slow network shows as a lower rate line without crosses.
 
-### 3.3. Output files
+### 4.3. Output files
 
-Each run writes to `recordings/` (not in git):
-
-- `mocap_rate_tracking_<date>_<time>.csv`: every frame, with the columns `stamp` (time
-  Motive took the frame, Motive PC clock), `receive` (time this computer got it), `x, y, z`
-  (m) and `qx, qy, qz, qw` (orientation);
-- `mocap_rate_tracking_<date>_<time>.png`: a picture of the window when the run stopped,
-  and one more picture each time you press `s`.
+The same as the web version: one folder per save in `recordings/saves/` (section 3.5).
