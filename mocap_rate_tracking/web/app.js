@@ -35,11 +35,38 @@ window.addEventListener("hashchange", showTab);
 
 // ---------------------------------------------------------------- live
 const L = {epoch: 0, cursor: [0, 0, 0], log: [], gaps: [], rate: [], stats: null, fps: 120,
-           history: 30, msgNow: 0, msgLocal: 0, es: null, hover: null, mapsDrawn: 0};
+           history: 30, keep: 3600, msgNow: 0, msgLocal: 0, es: null, hover: null, mapsDrawn: 0,
+           // follow: the time charts scroll with the newest data. After a drag they stop:
+           // times are then shown from the moment of the stop (pausedAt), and panEnd is
+           // the right edge of the window in those times.
+           follow: true, pausedAt: 0, panEnd: 0, dragFrom: 0};
 
 function serverNow() { return L.msgNow + (performance.now() - L.msgLocal) / 1000; }
 
 function hoverLive(t) { L.hover = t; }   // drawn at the next animation frame
+
+// Drag on a time chart: stop the auto-scroll and move the 30 s window in time.
+function panLive(phase, dx) {
+  if (phase !== "move") { L.dragFrom = L.panEnd; return; }
+  if (L.follow) {
+    L.follow = false; L.pausedAt = serverNow(); L.panEnd = L.dragFrom = 0;
+    showFollow();
+  }
+  // Keep the window inside the data: not after the newest frame, not before the oldest.
+  const newest = serverNow() - L.pausedAt;
+  const first = Math.min(L.rate.length ? L.rate[0][0] : Infinity, L.log.length ? L.log[0][0] : Infinity);
+  const oldest = isFinite(first) ? first - L.pausedAt + L.history : newest;
+  L.panEnd = Math.min(newest, Math.max(oldest, L.dragFrom - dx));
+}
+function resumeFollow() {
+  L.follow = true; L.panEnd = L.dragFrom = 0;
+  showFollow();
+}
+function showFollow() {
+  $("paused").hidden = L.follow;
+  live.z.o.xLabel = L.follow ? "time (s, 0 = now)" : "time (s, 0 = when you stopped the auto-scroll)";
+}
+$("btn-follow").onclick = resumeFollow;
 
 // Map points are kept per view and only appended to, so a map draws only the new points.
 const MAPS = [["xy", 1, 2], ["yz", 2, 3], ["xz", 1, 3]];
@@ -61,8 +88,8 @@ function addToMaps(st, log, gaps) {
 }
 let LM = newMapStore();
 const live = {
-  rate: new Chart($("c-rate"), {xRange: [-30, 0], onHover: hoverLive}),
-  z: new Chart($("c-z"), {xRange: [-30, 0], yMin: 0, yMaxAtLeast: 2, xLabel: "time (s, 0 = now)", onHover: hoverLive}),
+  rate: new Chart($("c-rate"), {xRange: [-30, 0], onHover: hoverLive, onPan: panLive}),
+  z: new Chart($("c-z"), {xRange: [-30, 0], yMin: 0, yMaxAtLeast: 2, xLabel: "time (s, 0 = now)", onHover: hoverLive, onPan: panLive}),
   xy: new Chart($("c-xy"), {equal: true, cachePoints: true}),
   yz: new Chart($("c-yz"), {equal: true, cachePoints: true}),
   xz: new Chart($("c-xz"), {equal: true, cachePoints: true}),
@@ -72,8 +99,10 @@ async function connect() {
   if (L.es) L.es.close();
   let s;
   try { s = await api("/api/snapshot"); } catch (e) { return setTimeout(connect, 2000); }
+  const newSurvey = s.epoch !== L.epoch;
   Object.assign(L, {epoch: s.epoch, cursor: s.cursor, log: s.log, gaps: s.gaps, rate: s.rate, stats: s.stats,
-                    fps: s.fps, history: s.history, msgNow: s.now, msgLocal: performance.now()});
+                    fps: s.fps, history: s.history, keep: s.keep, msgNow: s.now, msgLocal: performance.now()});
+  if (newSurvey) resumeFollow();   // a new survey (after Clear) starts with the auto-scroll on
   LM = newMapStore();
   addToMaps(LM, s.log, s.gaps);
   $("source").textContent = `${s.body} @ ${s.server}`;
@@ -88,7 +117,7 @@ async function connect() {
     for (const p of m.rate) L.rate.push(p);
     addToMaps(LM, m.log, m.gaps);
     L.stats = m.stats; L.msgNow = m.now; L.msgLocal = performance.now();
-    while (L.rate.length && L.rate[0][0] < m.now - L.history) L.rate.shift();
+    if (L.rate.length && L.rate[0][0] < m.now - L.keep - 60) L.rate = L.rate.filter((p) => p[0] >= m.now - L.keep);
   };
   L.es.onerror = () => { L.es.close(); setPill("bad", "Disconnected"); setTimeout(connect, 2000); };
 }
@@ -122,16 +151,21 @@ function timeReadouts(t, rate, zpts) {
 
 function drawLive() {
   if (!$("live").classList.contains("active")) return;
-  const now = serverNow();
-  const rate = L.rate.map((p) => [p[0] - now, p[1]]);
-  const zpts = [];
-  for (let i = L.log.length - 1; i >= 0 && L.log[i][0] >= now - L.history - 1; i--) {
-    const p = L.log[i];
-    zpts.push([p[0] - now, p[3], p[4]]);
+  // Times on the x axis are relative to ref: now, or the moment the auto-scroll stopped.
+  const ref = L.follow ? serverNow() : L.pausedAt;
+  const hi = L.follow ? 0 : L.panEnd, lo = hi - L.history;
+  live.rate.o.xRange = live.z.o.xRange = [lo, hi];
+  const a0 = ref + lo - 1, a1 = ref + hi + 1;
+  const rate = [], zpts = [];
+  for (let i = Math.max(0, firstAtOrAfter(L.rate, a0) - 1); i < L.rate.length && L.rate[i][0] <= a1; i++) {
+    rate.push([L.rate[i][0] - ref, L.rate[i][1]]);
   }
-  zpts.reverse();
+  for (let i = firstAtOrAfter(L.log, a0); i < L.log.length && L.log[i][0] <= a1; i++) {
+    const p = L.log[i];
+    zpts.push([p[0] - ref, p[3], p[4]]);
+  }
   const [rr, zr] = timeReadouts(L.hover, rate, zpts);
-  live.rate.set({lines: [{pts: rate, color: COLORS.blue, width: 2}], hline: {y: L.fps, label: `expected ${L.fps} Hz`}, readout: rr});
+  live.rate.set({dots: rateDots(rate), hline: {y: L.fps, label: `expected ${L.fps} Hz`}, readout: rr});
   live.z.set({points: zpts, readout: zr});
   live.rate.cursor = live.z.cursor = L.hover;
   live.rate.draw(); live.z.draw();
@@ -250,7 +284,7 @@ function drawDetail() {
   const rate = d.rate.map((p) => [p[0] - t0, p[1]]);
   const zpts = d.log.map((p) => [p[0] - t0, p[3], p[4]]);
   const [rr, zr] = timeReadouts(D.hover, rate, zpts);
-  detail.rate.set({lines: [{pts: rate, color: COLORS.blue, width: 2}], hline: {y: d.fps, label: `expected ${d.fps} Hz`}, readout: rr});
+  detail.rate.set({dots: rateDots(rate), hline: {y: d.fps, label: `expected ${d.fps} Hz`}, readout: rr});
   detail.z.set({points: zpts, readout: zr});
   detail.rate.cursor = detail.z.cursor = D.hover;
   detail.rate.draw(); detail.z.draw();

@@ -21,7 +21,8 @@ function fmt(v, step) {
 
 class Chart {
   // opts: {equal: bool (1:1 scale, for maps), xRange: [a, b] fixed, yMin, yMinSpan,
-  //        xLabel, yLabel, onHover(x or null)}
+  //        xLabel, yLabel, onHover(x or null),
+  //        onPan(phase, dx): mouse drag; phase "move" (dx in x units since the press) or "end"}
   constructor(canvas, opts) {
     this.c = canvas;
     this.o = Object.assign({yMinSpan: 0.5}, opts || {});
@@ -37,9 +38,26 @@ class Chart {
       });
       canvas.addEventListener("mouseleave", () => this.o.onHover(null));
     }
+    if (this.o.onPan) {
+      // A drag starts after the mouse moved 4 px with the button down; a plain click does nothing.
+      let from = null, moved = false;
+      canvas.addEventListener("mousedown", (e) => { if (e.button === 0) { from = e.clientX; moved = false; e.preventDefault(); } });
+      window.addEventListener("mousemove", (e) => {
+        if (from === null || !this.sx) return;
+        if (!moved && Math.abs(e.clientX - from) < 4) return;
+        moved = true;
+        canvas.classList.add("dragging");
+        this.o.onPan("move", (e.clientX - from) / this.sx);
+      });
+      window.addEventListener("mouseup", () => {
+        if (from !== null && moved) this.o.onPan("end", 0);
+        from = null;
+        canvas.classList.remove("dragging");
+      });
+    }
   }
 
-  // data: {lines: [{pts: [[x, y]], color, width}], points: [[x, y, colourIndex]],
+  // data: {lines: [{pts: [[x, y]], color, width}], dots: [[x, y, color]], points: [[x, y, colourIndex]],
   //        crosses: [[x, y, size]], ring: [x, y], hline: {y, label}, readout: "text"}
   set(data) { this.data = data; }
 
@@ -142,6 +160,10 @@ class Chart {
       l.pts.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))));
       g.stroke();
     }
+    for (const q of d.dots || []) {
+      g.fillStyle = q[2];
+      g.beginPath(); g.arc(X(q[0]), Y(q[1]), 2.5, 0, 2 * Math.PI); g.fill();
+    }
     const r = this.o.pointSize || 2.2;
     const pts = d.points || [];
     if (this.o.cachePoints) {
@@ -198,6 +220,18 @@ class Chart {
       g.fillText(d.readout, p.l + 16, p.t + h - 21);
     }
   }
+}
+
+// The rate samples as dots, not joined by lines: red where no frame came (rate 0), blue elsewhere.
+function rateDots(pts) {
+  return pts.map((q) => [q[0], q[1], q[1] <= 0 ? COLORS.bad : COLORS.blue]);
+}
+
+// Index of the first item of pts (sorted by q[0]) with q[0] >= x.
+function firstAtOrAfter(pts, x) {
+  let lo = 0, hi = pts.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (pts[m][0] < x) lo = m + 1; else hi = m; }
+  return lo;
 }
 
 // Value of series pts ([[x, y]], sorted by x) nearest to x, if closer than tol.

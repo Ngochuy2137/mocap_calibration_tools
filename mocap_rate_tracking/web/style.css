@@ -83,6 +83,14 @@ main { padding: 20px 24px; }
 .maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 canvas { display: block; width: 100%; }
 canvas.time { height: 240px; }
+canvas.pan { cursor: grab; }
+canvas.pan.dragging { cursor: grabbing; }
+.card-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.card-head h2 { margin: 0; }
+.paused { margin-left: auto; display: inline-flex; align-items: center; gap: 12px; }
+.paused[hidden] { display: none; }
+.paused-text { color: var(--ink2); font-size: 0.9rem; }
+.btn.small { min-height: 36px; padding: 4px 14px; }
 canvas.map { height: 260px; }
 
 /* ---------- side panel */

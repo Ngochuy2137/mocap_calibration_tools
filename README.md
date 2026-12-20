@@ -149,13 +149,17 @@ it only from the mocap network, for example
 
 - **Status (top bar):** `OK`, `LOW RATE` (under 95% of the frame rate) or `NO DATA` (no
   frame for more than 0.2 s).
-- **Frames received per second:** the last 30 s. It should stay on the dashed line (the
-  Motive frame rate). A drop means Motive lost the body.
+- **Frames received per second:** a 30 s window, one dot per sample (10 per second). The
+  dots should stay on the dashed line (the Motive frame rate). A drop means Motive lost
+  the body; red dots mean no frames at all (0 Hz).
 - **Height z of the body:** on the same time axis. Each point is coloured by the share of
   frames received in the 0.25 s before it: green 95% or more, yellow 60-95%, red under
   60%. A hole is a time with no frames.
 - **Mouse on a time chart:** a vertical line marks that time on both charts, and the
   lower left corner shows the rate and the height at that time.
+- **Drag a time chart left or right** to look at older data (up to 1 hour back). This
+  stops the auto-scroll; the times are then counted from the moment it stopped. Press
+  **Resume auto-scroll** (above the rate chart) to follow the newest data again.
 - **Three small maps** (top view x-y, side views y-z and x-z, 1:1 scale): where the body
   went since the last clear, with the same colours. A red cross is the last position seen
   before a gap; a bigger cross is a longer gap. The black ring is the body now.

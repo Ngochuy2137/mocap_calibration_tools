@@ -31,6 +31,7 @@ import saves
 ROOT = Path(__file__).resolve().parent.parent
 WEB = Path(__file__).resolve().parent / "web"
 MAX_MAP_POINTS = 30000   # older frames are thinned to this many points when a page loads
+RATE_KEEP = 3600.0       # s of rate history kept, so the page can scroll back in time
 
 
 # ---------------------------------------------------------------- shared state
@@ -39,7 +40,7 @@ class Tracker:
 
     def __init__(self, args):
         self.args, self.lock = args, threading.Lock()
-        self.survey = core.Survey(args.fps)
+        self.survey = core.Survey(args.fps, history=RATE_KEEP)
         self.stream = None
         self.saved_cache = {}
 
@@ -65,8 +66,8 @@ class Tracker:
             s, now = self.survey, time.monotonic()
             log = thin(s.log, now - core.HISTORY)
             return {"epoch": s.epoch, "now": now, "fps": s.fps, "body": self.args.body,
-                    "server": self.args.server, "history": core.HISTORY, "stats": s.stats(now),
-                    "rate": [list(p) for p in s.rate], "log": rnd(log), "gaps": rnd(s.gaps),
+                    "server": self.args.server, "history": core.HISTORY, "keep": RATE_KEEP,
+                    "stats": s.stats(now), "rate": rnd(s.rate), "log": rnd(log), "gaps": rnd(s.gaps),
                     "cursor": [len(s.log), len(s.gaps), s.rate[-1][0] if s.rate else 0.0]}
 
     def changes(self, epoch, cursor):
