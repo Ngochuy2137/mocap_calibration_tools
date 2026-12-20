@@ -278,8 +278,17 @@ def draw(survey, now, hz, lines, state, artists, fps):
             nowmark.set_data([survey.last[2 + i]], [survey.last[2 + j]])
         if len(allp):
             lo, hi = allp[:, [i, j]].min(0) - 0.3, allp[:, [i, j]].max(0) + 0.3
-            ax.set_xlim(lo[0], hi[0])
-            ax.set_ylim(lo[1], hi[1])
+            set_equal_limits(ax, lo, hi)
+
+
+def set_equal_limits(ax, lo, hi):
+    """Show at least lo..hi, with 1 m as long on the x axis as on the y axis (1:1 scale)."""
+    box = ax.get_window_extent()
+    centre, span = (lo + hi) / 2, hi - lo
+    m_per_px = max(span[0] / box.width, span[1] / box.height)
+    half = np.array([box.width, box.height]) * m_per_px / 2
+    ax.set_xlim(centre[0] - half[0], centre[0] + half[0])
+    ax.set_ylim(centre[1] - half[1], centre[1] + half[1])
 
 
 def main():
