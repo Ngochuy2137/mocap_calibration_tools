@@ -56,8 +56,8 @@ def check_password(password, stored):
 
 def set_password():
     first = getpass.getpass("New password for the mocap_rate_tracking web page: ")
-    if len(first) < 6:
-        sys.exit("Use at least 6 characters.")
+    if not first:
+        sys.exit("The password is empty. Nothing changed.")
     if getpass.getpass("Same password again: ") != first:
         sys.exit("The two passwords are different. Nothing changed.")
     PASSWORD_FILE.parent.mkdir(parents=True, exist_ok=True)
