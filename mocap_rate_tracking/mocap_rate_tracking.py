@@ -11,14 +11,16 @@ So the maps show which parts of the area the cameras do not cover well.
 
 Move the mouse over the rate chart or the height chart: a vertical line marks that time on
 both charts, and the values at that time show in the lower left corner of each chart.
-The "Clear old data" button (or the key "c") removes the old data from the window: the
-maps, the counts and the charts. Use it to start a new survey. The "Save data" button (or
-the key "s") saves the frames received since the last clear (or since the start) to
-recordings/mocap_rate_tracking_saved_<date>_<time>.csv, and a picture of the window to the
-same name with .png.
+Buttons (and keys):
+- "Clear old data" (c): remove the old data from the window (maps, counts, charts), to start
+  a new survey.
+- "Save data" (s): save the frames received since the last clear (or since the start) to a
+  new folder recordings/saves/<date>_<time>/ (data.csv, window.png, info.json).
+- "Browse saves": a window that lists the saved folders, shows their pictures, and can
+  rename or delete them.
 Closing the window or Ctrl+C stops it. As a backup, every frame of the whole run is also
-saved to recordings/mocap_rate_tracking_<date>_<time>.csv (clearing does not change this
-file), with a picture of the window at the end. Positions are in Motive coordinates (z up when Motive "Up Axis" is Z).
+saved to recordings/full_runs/<date>_<time>.csv (clearing does not change this file), with
+a picture of the window at the end. Positions are in Motive coordinates (z up when Motive "Up Axis" is Z).
 
 Needs build/vrpn_stream (run build.sh first), numpy and matplotlib. Example, from the root
 of this repository:
@@ -35,6 +37,8 @@ import time
 from pathlib import Path
 
 import numpy as np
+
+import save_browser   # same folder as this script
 
 ROOT = Path(__file__).resolve().parent.parent
 INK, INK2, GRID = "#191919", "#666666", "#e5e5e5"
@@ -206,13 +210,15 @@ def build_window(plt, args):
     # The legend sits in the state panel, so it does not cover the small maps.
     ax_state.legend(handles=handles, loc="center left", fontsize=9, frameon=True, framealpha=0.85,
                          title="Frames received (last 0.25 s)", title_fontsize=9, alignment="left")
-    fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Clear button or key c = "
-             "remove old data, Save button or key s = save data since the last clear. Mouse over a time chart = values at that time. Close the window to stop.", fontsize=10, color=INK2)
+    fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Keys: c = clear, "
+             "s = save. Mouse over a time chart = values at that time. Close the window to stop.",
+             fontsize=10, color=INK2)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     box = ax_state.get_position()
-    ax_clear = fig.add_axes((box.x0, box.y0, 0.1, 0.05))
-    ax_save = fig.add_axes((box.x0 + 0.11, box.y0, 0.1, 0.05))
-    return fig, (rate_line, z_dots, hover), state, artists, (ax_clear, ax_save)
+    ax_clear = fig.add_axes((box.x0, box.y0, 0.085, 0.05))
+    ax_save = fig.add_axes((box.x0 + 0.09, box.y0, 0.085, 0.05))
+    ax_browse = fig.add_axes((box.x0 + 0.18, box.y0, 0.085, 0.05))
+    return fig, (rate_line, z_dots, hover), state, artists, (ax_clear, ax_save, ax_browse)
 
 
 def draw_hover(survey, now, hover):
@@ -307,28 +313,30 @@ def main():
     p.add_argument("--body", default="box", help="rigid body name in Motive (default: box)")
     p.add_argument("--server", default="192.168.1.10", help="Motive PC IP address (default: 192.168.1.10)")
     p.add_argument("--fps", type=float, default=120.0, help="Motive frame rate (default: 120)")
-    p.add_argument("--out", default=str(ROOT / "recordings"), help="folder for the CSV and picture")
+    p.add_argument("--out", default=str(ROOT / "recordings"),
+                   help="folder for the saves (saves/) and the whole-run backups (full_runs/)")
     p.add_argument("--headless", type=float, default=0.0,
                    help="no window: run this many seconds, then save the picture (for tests)")
     args = p.parse_args()
 
     import matplotlib
-    if args.headless:
-        matplotlib.use("Agg")
+    matplotlib.use("Agg" if args.headless else "TkAgg")   # the save browser needs Tk
     import matplotlib.pyplot as plt
 
     binary = ROOT / "build" / "vrpn_stream"
     if not binary.is_file():
         sys.exit(f"{binary} is missing: run build.sh first")
     out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    base = out / datetime.datetime.now().strftime("mocap_rate_tracking_%Y%m%d_%H%M%S")
+    saves_dir = out / "saves"
+    (out / "full_runs").mkdir(parents=True, exist_ok=True)
+    base = out / "full_runs" / datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     stream = Stream(binary, f"{args.body}@{args.server}", base.with_suffix(".csv"))
     survey = Survey(args.fps)
-    fig, lines, state, artists, (ax_clear, ax_save) = build_window(plt, args)
+    fig, lines, state, artists, (ax_clear, ax_save, ax_browse) = build_window(plt, args)
     from matplotlib.widgets import Button
     clear_button = Button(ax_clear, "Clear old data", color="#f0f0f0", hovercolor="#dcdcdc")
     save_button = Button(ax_save, "Save data", color="#f0f0f0", hovercolor="#dcdcdc")
+    browse_button = Button(ax_browse, "Browse saves", color="#f0f0f0", hovercolor="#dcdcdc")
     seen = 0
     clear_from = 0   # index of the first frame after the last clear
 
@@ -352,19 +360,25 @@ def main():
         """Save the frames since the last clear (CSV) and a picture of the window (PNG)."""
         update()
         rows = stream.take(clear_from)[:seen - clear_from]   # the frames shown in the window
-        name = out / datetime.datetime.now().strftime("mocap_rate_tracking_saved_%Y%m%d_%H%M%S")
-        with open(name.with_suffix(".csv"), "w") as f:
-            f.write("stamp,receive,x,y,z,qx,qy,qz,qw\n")
-            for r in rows:
-                f.write(",".join(f"{v:.6f}" for v in r) + "\n")
-        survey.message = f"saved {len(rows)} frames to\nrecordings/...{name.name[len('mocap_rate_tracking'):]}.csv"
+        folder = save_browser.new_save(saves_dir, rows, survey.frames, survey.lost)
+        survey.message = f"saved {len(rows)} frames to\nsaves/{folder.name}/"
         now = time.monotonic()   # redraw with the message, without taking new frames
         draw(survey, now, survey.rate_hz[-1] if survey.rate_hz else 0.0, lines, state, artists, args.fps)
-        fig.savefig(name.with_suffix(".png"), dpi=110)
-        print(f"saved {len(rows)} frames to {name.with_suffix('.csv')} and {name.with_suffix('.png')}")
+        fig.savefig(folder / "window.png", dpi=110)
+        print(f"saved {len(rows)} frames to {folder}/")
+        return folder
+
+    def browse(_=None):
+        try:
+            master = fig.canvas.get_tk_widget().winfo_toplevel()
+        except AttributeError:
+            print("Browse saves needs the TkAgg backend (a desktop session).")
+            return
+        save_browser.open_browser(saves_dir, master)
 
     clear_button.on_clicked(clear)
     save_button.on_clicked(save)
+    browse_button.on_clicked(browse)
     hover = lines[2]
     time_axes = {line.axes for line in hover["lines"]}
 

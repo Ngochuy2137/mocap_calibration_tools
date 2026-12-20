@@ -74,19 +74,23 @@ home folder; change it if conda is installed elsewhere:
 second. Walk slowly with the rigid body through the whole area you need, at every height
 you need (for a thrown box: also low, near the floor, where it is caught).
 
-Two buttons sit at the right, under the state text:
+Three buttons sit at the right, under the state text:
 
 - **Clear old data** (or the key `c`) removes the old data from the window: the maps, the
   frame and lost counts, and the two time charts. Use it to start a new survey, for
-  example after moving a camera.
+  example before each throw.
 - **Save data** (or the key `s`) saves the frames received since the last clear (or since
-  the start, if you did not clear) to
-  `recordings/mocap_rate_tracking_saved_<date>_<time>.csv`, with a picture of the window
-  as `.png` with the same name. The state text shows the file name.
+  the start, if you did not clear) to a new folder `recordings/saves/<date>_<time>/`:
+  - `data.csv`: one row per frame: `stamp,receive,x,y,z,qx,qy,qz,qw`;
+  - `window.png`: a picture of the window at the time of the save;
+  - `info.json`: frames, lost frames, lost percent and duration.
+- **Browse saves** opens a second window. It lists the saved folders (newest first, with
+  frames and lost percent), shows the picture of the selected one, and has the buttons
+  **Rename**, **Delete** (asks first), **Open folder** and **Refresh**.
 
 As a backup, every frame of the whole run is also saved to
-`recordings/mocap_rate_tracking_<date>_<time>.csv` (clearing does not change this file),
-with a picture of the window when it stops.
+`recordings/full_runs/<date>_<time>.csv` (clearing does not change this file), with a
+picture of the window when it stops.
 
 Close the window, or press Ctrl+C in the terminal, to stop.
 
