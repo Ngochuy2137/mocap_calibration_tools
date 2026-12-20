@@ -8,10 +8,11 @@ Walk around the capture area with the rigid body (for example the box). The wind
   60%). A cross marks the last position seen before a gap; a bigger cross is a longer gap.
 So the maps show which parts of the area the cameras do not cover well.
 
-Keys in the window: "c" clears the maps (start a new survey), "s" saves a picture.
+The "Clear" button (or the key "c") removes the old data from the window: the maps, the
+counts and the rate chart. Use it to start a new survey. The key "s" saves a picture.
 Closing the window or Ctrl+C stops it. Every frame is saved to
-recordings/mocap_rate_tracking_<date>_<time>.csv, and a picture of the window to the same
-name with .png. Positions are in Motive coordinates (z up when Motive "Up Axis" is Z).
+recordings/mocap_rate_tracking_<date>_<time>.csv (clearing does not change this file), and
+a picture of the window to the same name with .png. Positions are in Motive coordinates (z up when Motive "Up Axis" is Z).
 
 Needs build/vrpn_stream (run build.sh first), numpy and matplotlib. Example, from the root
 of this repository:
@@ -82,13 +83,18 @@ class Survey:
         self.recent_stamps = collections.deque()
         self.recv = collections.deque()
         self.rate_t, self.rate_hz = collections.deque(), collections.deque()
-        self.frames = self.lost = 0
-        self.last = self.first = None
-        self.clear_maps()
+        self.last = None
+        self.clear()
 
-    def clear_maps(self):
+    def clear(self):
+        """Forget the old data: maps, counts and rate chart. The CSV file keeps every frame."""
         self.points = {GOOD: [], LOW: [], BAD: []}
         self.gaps = []   # (x, y, z, lost frames)
+        self.frames = self.lost = 0
+        self.first = None
+        self.recent_stamps.clear()
+        self.rate_t.clear()
+        self.rate_hz.clear()
 
     def add(self, rows):
         for r in rows:
@@ -162,10 +168,12 @@ def build_window(plt, args):
         (now,) = ax.plot([], [], "o", ms=12, mfc="none", mec=INK, mew=2, label="now")
         artists.append((ax, i, j, dots, cross, now))
     artists[0][0].legend(loc="upper left", fontsize=9, frameon=True, framealpha=0.85, markerscale=1.5)
-    fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Keys: c = clear maps, "
-             "s = save picture. Close the window to stop.", fontsize=10, color=INK2)
+    fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Clear button or key c = "
+             "remove old data, key s = save picture. Close the window to stop.", fontsize=10, color=INK2)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
-    return fig, rate_line, state, artists
+    box = ax_state.get_position()
+    ax_clear = fig.add_axes((box.x0, box.y0, 0.1, 0.05))
+    return fig, rate_line, state, artists, ax_clear
 
 
 def draw(survey, now, hz, rate_line, state, artists, fps):
@@ -232,7 +240,9 @@ def main():
     base = out / datetime.datetime.now().strftime("mocap_rate_tracking_%Y%m%d_%H%M%S")
     stream = Stream(binary, f"{args.body}@{args.server}", base.with_suffix(".csv"))
     survey = Survey(args.fps)
-    fig, rate_line, state, artists = build_window(plt, args)
+    fig, rate_line, state, artists, ax_clear = build_window(plt, args)
+    from matplotlib.widgets import Button
+    clear_button = Button(ax_clear, "Clear old data", color="#f0f0f0", hovercolor="#dcdcdc")
     seen = 0
 
     def update(_=None):
@@ -244,9 +254,15 @@ def main():
         hz = survey.sample_rate(now)
         draw(survey, now, hz, rate_line, state, artists, args.fps)
 
+    def clear(_=None):
+        survey.clear()
+        print("cleared old data")
+
+    clear_button.on_clicked(clear)
+
     def on_key(event):
         if event.key == "c":
-            survey.clear_maps()
+            clear()
         elif event.key == "s":
             name = base.parent / (base.name + datetime.datetime.now().strftime("_%H%M%S") + ".png")
             fig.savefig(name, dpi=110)

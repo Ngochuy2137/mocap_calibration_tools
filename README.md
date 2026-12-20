@@ -66,8 +66,10 @@ python3 mocap_rate_tracking/mocap_rate_tracking.py --body box --server 192.168.1
 second. Walk slowly with the rigid body through the whole area you need, at every height
 you need (for a thrown box: also low, near the floor, where it is caught).
 
-Keys in the window: `c` clears the maps (start a new survey, for example after moving a
-camera), `s` saves a picture. Close the window, or press Ctrl+C in the terminal, to stop.
+The **Clear old data** button (top right, under the state text) removes the old data from
+the window: the maps, the frame and lost counts, and the rate chart. Use it to start a new
+survey, for example after moving a camera. The key `c` does the same. The CSV file still
+keeps every frame. The key `s` saves a picture. Close the window, or press Ctrl+C in the terminal, to stop.
 
 ### 3.2. Read the window
 
