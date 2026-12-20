@@ -11,11 +11,14 @@ So the maps show which parts of the area the cameras do not cover well.
 
 Move the mouse over the rate chart or the height chart: a vertical line marks that time on
 both charts, and the values at that time show in the lower left corner of each chart.
-The "Clear" button (or the key "c") removes the old data from the window: the maps, the
-counts and the rate chart. Use it to start a new survey. The key "s" saves a picture.
-Closing the window or Ctrl+C stops it. Every frame is saved to
-recordings/mocap_rate_tracking_<date>_<time>.csv (clearing does not change this file), and
-a picture of the window to the same name with .png. Positions are in Motive coordinates (z up when Motive "Up Axis" is Z).
+The "Clear old data" button (or the key "c") removes the old data from the window: the
+maps, the counts and the charts. Use it to start a new survey. The "Save data" button (or
+the key "s") saves the frames received since the last clear (or since the start) to
+recordings/mocap_rate_tracking_saved_<date>_<time>.csv, and a picture of the window to the
+same name with .png.
+Closing the window or Ctrl+C stops it. As a backup, every frame of the whole run is also
+saved to recordings/mocap_rate_tracking_<date>_<time>.csv (clearing does not change this
+file), with a picture of the window at the end. Positions are in Motive coordinates (z up when Motive "Up Axis" is Z).
 
 Needs build/vrpn_stream (run build.sh first), numpy and matplotlib. Example, from the root
 of this repository:
@@ -87,6 +90,7 @@ class Survey:
         self.recv = collections.deque()
         self.rate_t, self.rate_hz = collections.deque(), collections.deque()
         self.last = None
+        self.message = ""   # last line of the state text, for example "saved ..."
         self.clear()
 
     def clear(self):
@@ -138,6 +142,10 @@ class Survey:
 
 
 def build_window(plt, args):
+    # The keys c and s belong to this tool: remove them from the matplotlib default keys
+    # ("back" and "save figure"), so one key press does not do two things.
+    for key, name in (("c", "keymap.back"), ("s", "keymap.save")):
+        plt.rcParams[name] = [k for k in plt.rcParams[name] if k != key]
     plt.rcParams.update({"font.size": 11, "text.color": INK, "axes.labelcolor": INK, "xtick.color": INK2,
                          "ytick.color": INK2, "axes.edgecolor": "#bbbbbb", "axes.titleweight": "bold",
                          "axes.titlelocation": "left", "axes.titlesize": 12})
@@ -199,11 +207,12 @@ def build_window(plt, args):
     ax_state.legend(handles=handles, loc="center left", fontsize=9, frameon=True, framealpha=0.85,
                          title="Frames received (last 0.25 s)", title_fontsize=9, alignment="left")
     fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Clear button or key c = "
-             "remove old data, key s = save picture. Mouse over a time chart = values at that time. Close the window to stop.", fontsize=10, color=INK2)
+             "remove old data, Save button or key s = save data since the last clear. Mouse over a time chart = values at that time. Close the window to stop.", fontsize=10, color=INK2)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     box = ax_state.get_position()
     ax_clear = fig.add_axes((box.x0, box.y0, 0.1, 0.05))
-    return fig, (rate_line, z_dots, hover), state, artists, ax_clear
+    ax_save = fig.add_axes((box.x0 + 0.11, box.y0, 0.1, 0.05))
+    return fig, (rate_line, z_dots, hover), state, artists, (ax_clear, ax_save)
 
 
 def draw_hover(survey, now, hover):
@@ -260,6 +269,8 @@ def draw(survey, now, hz, lines, state, artists, fps):
     if survey.last is not None:
         x, y, z = survey.last[2:5]
         lines.append(f"last    x {x:.2f}  y {y:.2f}  z {z:.2f} m")
+    if survey.message:
+        lines += ["", survey.message]
     state.set_text("\n".join(lines))
     state.set_color(INK)
     every = []
@@ -314,10 +325,12 @@ def main():
     base = out / datetime.datetime.now().strftime("mocap_rate_tracking_%Y%m%d_%H%M%S")
     stream = Stream(binary, f"{args.body}@{args.server}", base.with_suffix(".csv"))
     survey = Survey(args.fps)
-    fig, lines, state, artists, ax_clear = build_window(plt, args)
+    fig, lines, state, artists, (ax_clear, ax_save) = build_window(plt, args)
     from matplotlib.widgets import Button
     clear_button = Button(ax_clear, "Clear old data", color="#f0f0f0", hovercolor="#dcdcdc")
+    save_button = Button(ax_save, "Save data", color="#f0f0f0", hovercolor="#dcdcdc")
     seen = 0
+    clear_from = 0   # index of the first frame after the last clear
 
     def update(_=None):
         nonlocal seen
@@ -329,10 +342,29 @@ def main():
         draw(survey, now, hz, lines, state, artists, args.fps)
 
     def clear(_=None):
+        nonlocal clear_from
+        clear_from = seen
         survey.clear()
+        survey.message = ""
         print("cleared old data")
 
+    def save(_=None):
+        """Save the frames since the last clear (CSV) and a picture of the window (PNG)."""
+        update()
+        rows = stream.take(clear_from)[:seen - clear_from]   # the frames shown in the window
+        name = out / datetime.datetime.now().strftime("mocap_rate_tracking_saved_%Y%m%d_%H%M%S")
+        with open(name.with_suffix(".csv"), "w") as f:
+            f.write("stamp,receive,x,y,z,qx,qy,qz,qw\n")
+            for r in rows:
+                f.write(",".join(f"{v:.6f}" for v in r) + "\n")
+        survey.message = f"saved {len(rows)} frames to\nrecordings/...{name.name[len('mocap_rate_tracking'):]}.csv"
+        now = time.monotonic()   # redraw with the message, without taking new frames
+        draw(survey, now, survey.rate_hz[-1] if survey.rate_hz else 0.0, lines, state, artists, args.fps)
+        fig.savefig(name.with_suffix(".png"), dpi=110)
+        print(f"saved {len(rows)} frames to {name.with_suffix('.csv')} and {name.with_suffix('.png')}")
+
     clear_button.on_clicked(clear)
+    save_button.on_clicked(save)
     hover = lines[2]
     time_axes = {line.axes for line in hover["lines"]}
 
@@ -347,9 +379,7 @@ def main():
         if event.key == "c":
             clear()
         elif event.key == "s":
-            name = base.parent / (base.name + datetime.datetime.now().strftime("_%H%M%S") + ".png")
-            fig.savefig(name, dpi=110)
-            print(f"saved {name}")
+            save()
 
     print(f"Reading {args.body}@{args.server}. Saving frames to {base.with_suffix('.csv')}")
     try:

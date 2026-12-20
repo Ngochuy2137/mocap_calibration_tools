@@ -74,10 +74,21 @@ home folder; change it if conda is installed elsewhere:
 second. Walk slowly with the rigid body through the whole area you need, at every height
 you need (for a thrown box: also low, near the floor, where it is caught).
 
-The **Clear old data** button (top right, under the state text) removes the old data from
-the window: the maps, the frame and lost counts, and the rate chart. Use it to start a new
-survey, for example after moving a camera. The key `c` does the same. The CSV file still
-keeps every frame. The key `s` saves a picture. Close the window, or press Ctrl+C in the terminal, to stop.
+Two buttons sit at the right, under the state text:
+
+- **Clear old data** (or the key `c`) removes the old data from the window: the maps, the
+  frame and lost counts, and the two time charts. Use it to start a new survey, for
+  example after moving a camera.
+- **Save data** (or the key `s`) saves the frames received since the last clear (or since
+  the start, if you did not clear) to
+  `recordings/mocap_rate_tracking_saved_<date>_<time>.csv`, with a picture of the window
+  as `.png` with the same name. The state text shows the file name.
+
+As a backup, every frame of the whole run is also saved to
+`recordings/mocap_rate_tracking_<date>_<time>.csv` (clearing does not change this file),
+with a picture of the window when it stops.
+
+Close the window, or press Ctrl+C in the terminal, to stop.
 
 ### 3.2. Read the window
 
