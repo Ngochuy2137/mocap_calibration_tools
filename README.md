@@ -9,13 +9,16 @@ VRPN stream of Motive directly, so they need no ROS.
 - [2. Setup](#2-setup)
   - [2.1. Before you start](#21-before-you-start)
   - [2.2. Where to run the tool](#22-where-to-run-the-tool)
-  - [2.3. Build and Python environment](#23-build-and-python-environment)
+  - [2.3. Get the code](#23-get-the-code)
+  - [2.4. Build](#24-build)
+  - [2.5. Python](#25-python)
 - [3. mocap_rate_tracking (web page)](#3-mocap_rate_tracking-web-page)
   - [3.1. Set the password (once)](#31-set-the-password-once)
   - [3.2. Run it](#32-run-it)
   - [3.3. Open the page](#33-open-the-page)
   - [3.4. Read the page](#34-read-the-page)
   - [3.5. Saved files](#35-saved-files)
+  - [3.6. Problems](#36-problems)
 - [4. Old window version (mocap_rate_tracking.py)](#4-old-window-version-mocap_rate_trackingpy)
   - [4.1. Run it](#41-run-it)
   - [4.2. Read the window](#42-read-the-window)
@@ -37,9 +40,16 @@ VRPN stream of Motive directly, so they need no ROS.
 - In Motive (Streaming pane): "Broadcast Frame Data" on, VRPN streaming on (port 3883),
   and the rigid body you want to track created and active. The rigid body name must not
   start with a digit if you also use it with ROS (`vrpn_mocap`).
-- g++, make and git. cmake is used if it is installed; if not, `build.sh` installs it with
-  pip into `build/`.
-- conda (for example Miniforge), for the Python packages.
+- Python 3.7 or newer, g++, make, cmake and git. On Ubuntu, install them with:
+
+  ```bash
+  sudo apt install python3 build-essential cmake git
+  ```
+
+  If cmake is missing, `build.sh` installs it with pip into `build/`; this needs the
+  `python3-venv` package on Ubuntu.
+- conda is **not** needed for the web version (section 3). Only the old window version
+  (section 4) needs it.
 
 ### 2.2. Where to run the tool
 
@@ -56,13 +66,24 @@ A laptop (also a Mac) can still be used to watch the page while you walk with th
 join the mocap network (cable, or its Wi-Fi) and open http://192.168.1.20:8780. Nothing
 needs to be installed on the laptop.
 
-### 2.3. Build and Python environment
+### 2.3. Get the code
 
-Run once, from the root of this repository:
+The repository is private on GitHub: your GitHub account needs access to it. Run in the
+folder where you keep your checkouts:
+
+```bash
+git clone <URL of this repository>
+cd mocap_calibration_tools
+```
+
+All commands below run from this folder (the root of the repository).
+
+### 2.4. Build
+
+Run once:
 
 ```bash
 bash build.sh
-conda env create -f environment.yml
 ```
 
 `build.sh` downloads the VRPN source into `build/vrpn`, builds it, and writes
@@ -70,9 +91,17 @@ conda env create -f environment.yml
 a VRPN source checkout, set `VRPN_SRC` to it to skip the download, for example
 `VRPN_SRC=$(pwd)` in that checkout.
 
-`environment.yml` makes the conda environment `mocap_calibration_tools` (Python, numpy,
-matplotlib, Tk). The web version (section 3) uses only Python's standard library; numpy,
-matplotlib and Tk are for the old window version (section 4).
+### 2.5. Python
+
+The web version (section 3) uses only Python's standard library, so the system `python3`
+is enough. Nothing else to install.
+
+Only for the old window version (section 4): make the conda environment
+`mocap_calibration_tools` (numpy, matplotlib, Tk) once:
+
+```bash
+conda env create -f environment.yml
+```
 
 If conda is not loaded in your shell (`conda: command not found`), call the Python of the
 environment directly, for example `~/miniforge3/envs/mocap_calibration_tools/bin/python`
@@ -171,6 +200,17 @@ Each save is a folder `recordings/saves/<name>/` (not in git):
   `receive` (time this computer got it), `x, y, z` (m), `qx, qy, qz, qw` (orientation);
 - `info.json`: save time, frames, lost frames, lost percent, duration (s);
 - `window.png`: only in saves made by the old window version.
+
+### 3.6. Problems
+
+| What you see | What to check |
+|---|---|
+| `.../build/vrpn_stream is missing: run build.sh first` | Run `bash build.sh` (section 2.4). |
+| `No password yet` | Set one (section 3.1). |
+| `OSError: [Errno 98] Address already in use` | Another program uses port 8780, often an older copy of this tool. Stop it, or start with another port, for example `--port 8781`. |
+| The page stays at `NO DATA` or `WAITING` | In Motive: VRPN streaming is on and the rigid body is active and seen by the cameras. The `--body` name matches the name in Motive exactly (case too). `--server` is the IP address of the Motive PC. This computer can reach it: `ping 192.168.1.10`. |
+| Another computer gets "403 Forbidden" | Its address is not in `--allow`. It must be in the mocap network 192.168.1.0/24. |
+| Another computer cannot open the page at all | A firewall on the tool computer blocks port 8780 (section 3.3), or the computer is not in the mocap network. |
 
 ## 4. Old window version (mocap_rate_tracking.py)
 
