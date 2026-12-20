@@ -53,7 +53,7 @@ def saved_time(folder):
         return datetime.datetime.fromtimestamp(folder.stat().st_mtime).isoformat(timespec="seconds")
 
 
-def open_browser(saves_dir, master):
+def open_browser(saves_dir, master, font_size=14):
     """Open the browser as a Tk window on top of master (the tool window)."""
     import tkinter as tk
     from tkinter import messagebox, simpledialog
@@ -62,18 +62,21 @@ def open_browser(saves_dir, master):
     saves_dir.mkdir(parents=True, exist_ok=True)
     win = tk.Toplevel(master)
     win.title(f"Saved surveys: {saves_dir}")
-    win.geometry("1250x700")
+    win.geometry("2000x1250")
+    font = ("TkDefaultFont", font_size)
+    bold = ("TkDefaultFont", font_size, "bold")
+    win.option_add("*Font", font)   # buttons and dialogs of this window
 
     left = tk.Frame(win)
     left.pack(side="left", fill="y", padx=8, pady=8)
-    tk.Label(left, text="Saved surveys (newest first)", font=("TkDefaultFont", 11, "bold")).pack(anchor="w")
-    listbox = tk.Listbox(left, width=55, height=28, exportselection=False, font=("TkFixedFont", 10))
+    tk.Label(left, text="Saved surveys (newest first)", font=bold).pack(anchor="w")
+    listbox = tk.Listbox(left, width=52, height=24, exportselection=False, font=("TkFixedFont", font_size))
     listbox.pack(fill="y", expand=True)
     buttons = tk.Frame(left)
     buttons.pack(fill="x", pady=6)
     right = tk.Frame(win)
     right.pack(side="left", fill="both", expand=True, padx=8, pady=8)
-    title = tk.Label(right, text="", anchor="w", font=("TkDefaultFont", 11, "bold"))
+    title = tk.Label(right, text="", anchor="w", font=bold)
     title.pack(fill="x")
     picture = tk.Label(right)
     picture.pack(fill="both", expand=True)
@@ -105,7 +108,7 @@ def open_browser(saves_dir, master):
         png = folder / "window.png"
         if png.is_file():
             img = tk.PhotoImage(file=str(png))
-            factor = max(1, -(-img.width() // 900))   # shrink to at most 900 px wide
+            factor = max(1, -(-img.width() // 1300))   # shrink to at most 1300 px wide
             img = img.subsample(factor, factor)
             picture.configure(image=img)
             picture.image = img   # keep a reference, or Tk drops the picture

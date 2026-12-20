@@ -151,10 +151,11 @@ def build_window(plt, args):
     # ("back" and "save figure"), so one key press does not do two things.
     for key, name in (("c", "keymap.back"), ("s", "keymap.save")):
         plt.rcParams[name] = [k for k in plt.rcParams[name] if k != key]
-    plt.rcParams.update({"font.size": 11, "text.color": INK, "axes.labelcolor": INK, "xtick.color": INK2,
+    f = args.font_size   # every text size below is relative to this one
+    plt.rcParams.update({"font.size": f, "text.color": INK, "axes.labelcolor": INK, "xtick.color": INK2,
                          "ytick.color": INK2, "axes.edgecolor": "#bbbbbb", "axes.titleweight": "bold",
-                         "axes.titlelocation": "left", "axes.titlesize": 12})
-    fig = plt.figure(figsize=(15, 11))
+                         "axes.titlelocation": "left", "axes.titlesize": f + 1})
+    fig = plt.figure(figsize=(19, 13.5))
     fig.canvas.manager.set_window_title(f"mocap_rate_tracking: {args.body}@{args.server}")
     # Rows: rate chart, height chart (the main charts: same size, same time axis), then three
     # smaller maps.
@@ -172,7 +173,7 @@ def build_window(plt, args):
     ax_rate.set_title(f"Frames received per second (Hz), last {HISTORY:.0f} s")
     ax_rate.axhline(args.fps, color=INK2, lw=1, ls="--")
     ax_rate.text(0.0, args.fps, f" expected {args.fps:.0f} Hz", transform=ax_rate.get_yaxis_transform(),
-                 va="bottom", fontsize=11, color=INK2)
+                 va="bottom", fontsize=f - 1, color=INK2)
     ax_rate.set_ylim(0, args.fps * 1.25)
     ax_rate.set_xlim(-HISTORY, 0)
     ax_rate.tick_params(labelbottom=False)
@@ -180,40 +181,40 @@ def build_window(plt, args):
     ax_z.set_title(f"Height z of the body (m), last {HISTORY:.0f} s; colour as in the maps")
     ax_z.set_xlabel("time (s, 0 = now)")
     ax_z.set_ylim(0, 2)
-    z_dots = ax_z.scatter([], [], s=6, lw=0)
+    z_dots = ax_z.scatter([], [], s=10, lw=0)
     # Mouse cursor: a vertical line on both time charts and the values in their lower left corner.
     hover = {"t": None, "lines": [], "texts": []}
     for ax in (ax_rate, ax_z):
         hover["lines"].append(ax.axvline(0, color=INK, lw=1, visible=False))
-        hover["texts"].append(ax.text(0.01, 0.05, "", transform=ax.transAxes, fontsize=11, family="monospace",
+        hover["texts"].append(ax.text(0.01, 0.05, "", transform=ax.transAxes, fontsize=f - 1, family="monospace",
                                       va="bottom", ha="left", visible=False,
                                       bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#bbbbbb", alpha=0.9)))
     ax_state.axis("off")
-    state = ax_state.text(0.0, 1.0, "", va="top", ha="left", fontsize=12, family="monospace",
+    state = ax_state.text(0.0, 1.0, "", va="top", ha="left", fontsize=f + 1, family="monospace",
                           transform=ax_state.transAxes)
     artists = []
     for ax, i, j, title in views:
         ax.set_title(title)
         ax.set_xlabel("xyz"[i] + " (m)")
         ax.set_ylabel("xyz"[j] + " (m)")
-        dots = {c: ax.scatter([], [], s=6, color=c, lw=0) for c in (GOOD, LOW, BAD)}
+        dots = {c: ax.scatter([], [], s=10, color=c, lw=0) for c in (GOOD, LOW, BAD)}
         cross = ax.scatter([], [], marker="x", color=BAD, lw=2)
-        (now,) = ax.plot([], [], "o", ms=12, mfc="none", mec=INK, mew=2)
+        (now,) = ax.plot([], [], "o", ms=14, mfc="none", mec=INK, mew=2)
         artists.append((ax, i, j, dots, cross, now))
     # Legend with small, equal-size symbols (the map symbols themselves are bigger or smaller).
     from matplotlib.lines import Line2D
-    dot = dict(marker="o", ls="none", ms=5, mew=0)
+    dot = dict(marker="o", ls="none", ms=8, mew=0)
     handles = [Line2D([], [], color=GOOD, label="95% or more", **dot),
                Line2D([], [], color=LOW, label="60-95%", **dot),
                Line2D([], [], color=BAD, label="under 60%", **dot),
-               Line2D([], [], marker="x", ls="none", ms=6, mew=1.5, color=BAD, label="last point before a gap"),
-               Line2D([], [], marker="o", ls="none", ms=6, mfc="none", mec=INK, mew=1.2, label="body now")]
+               Line2D([], [], marker="x", ls="none", ms=9, mew=2, color=BAD, label="last point before a gap"),
+               Line2D([], [], marker="o", ls="none", ms=9, mfc="none", mec=INK, mew=1.5, label="body now")]
     # The legend sits in the state panel, so it does not cover the small maps.
-    ax_state.legend(handles=handles, loc="center left", fontsize=11, frameon=True, framealpha=0.85,
-                    title="Frames received (last 0.25 s)", title_fontsize=11, alignment="left")
+    ax_state.legend(handles=handles, loc="center left", fontsize=f, frameon=True, framealpha=0.85,
+                    title="Frames received (last 0.25 s)", title_fontsize=f, alignment="left")
     fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Keys: c = clear, "
              "s = save. Mouse over a time chart = values at that time. Close the window to stop.",
-             fontsize=11, color=INK2)
+             fontsize=f - 1, color=INK2)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     box = ax_state.get_position()
     ax_clear = fig.add_axes((box.x0, box.y0, 0.08, 0.05))
@@ -316,6 +317,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--body", default="box", help="rigid body name in Motive (default: box)")
     p.add_argument("--server", default="192.168.1.10", help="Motive PC IP address (default: 192.168.1.10)")
+    p.add_argument("--font-size", type=float, default=15,
+                   help="main text size in points (default: 15); other texts follow it")
     p.add_argument("--fps", type=float, default=120.0, help="Motive frame rate (default: 120)")
     p.add_argument("--out", default=str(ROOT / "recordings"),
                    help="folder for the saves (one sub-folder per save in saves/)")
@@ -339,6 +342,8 @@ def main():
     clear_button = Button(ax_clear, "Clear old data", color="#f0f0f0", hovercolor="#dcdcdc")
     save_button = Button(ax_save, "Save data", color="#f0f0f0", hovercolor="#dcdcdc")
     browse_button = Button(ax_browse, "Browse saves", color="#f0f0f0", hovercolor="#dcdcdc")
+    for button in (clear_button, save_button, browse_button):   # leave a margin inside the button
+        button.label.set_fontsize(args.font_size - 1)
     seen = 0
 
     def update(_=None):
@@ -376,7 +381,7 @@ def main():
         except AttributeError:
             print("Browse saves needs the TkAgg backend (a desktop session).")
             return
-        save_browser.open_browser(saves_dir, master)
+        save_browser.open_browser(saves_dir, master, int(args.font_size) - 1)
 
     clear_button.on_clicked(clear)
     save_button.on_clicked(save)

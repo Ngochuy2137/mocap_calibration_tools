@@ -70,7 +70,8 @@ home folder; change it if conda is installed elsewhere:
 ```
 
 `--body` is the rigid body name in Motive and `--server` the IP address of the Motive PC.
-`--fps` is the Motive frame rate (default 120). A window opens and updates 10 times per
+`--fps` is the Motive frame rate (default 120). `--font-size` sets the main text size in
+points (default 15); the other texts follow it. A window opens and updates 10 times per
 second. Walk slowly with the rigid body through the whole area you need, at every height
 you need (for a thrown box: also low, near the floor, where it is caught).
 
