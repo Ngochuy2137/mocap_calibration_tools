@@ -2,6 +2,7 @@
 
 Walk around the capture area with the rigid body (for example the box). The window shows:
 - the frame rate over the last 30 s (expected: the Motive frame rate, 120 Hz);
+- under it, on the same time axis, the height z of the body, coloured like the maps;
 - the current state: rate, frames lost, last position;
 - three maps of the path (top view x-y, side views y-z and x-z). Each point is coloured by
   the share of frames received around it: good (95% or more), low (60 to 95%), bad (under
@@ -95,6 +96,7 @@ class Survey:
         self.recent_stamps.clear()
         self.rate_t.clear()
         self.rate_hz.clear()
+        self.height = collections.deque()   # (receive time, z, colour) over the last HISTORY s
 
     def add(self, rows):
         for r in rows:
@@ -115,6 +117,7 @@ class Survey:
             colour = GOOD if share >= 0.95 else LOW if share >= 0.6 else BAD
             self.points[colour].append(pos)
             self.recv.append(recv)
+            self.height.append((recv, pos[2], colour))
             self.frames += 1
             self.last = r
 
@@ -127,6 +130,8 @@ class Survey:
         while self.rate_t and self.rate_t[0] < now - HISTORY:
             self.rate_t.popleft()
             self.rate_hz.popleft()
+        while self.height and self.height[0][0] < now - HISTORY:
+            self.height.popleft()
         return hz
 
 
@@ -134,14 +139,16 @@ def build_window(plt, args):
     plt.rcParams.update({"font.size": 11, "text.color": INK, "axes.labelcolor": INK, "xtick.color": INK2,
                          "ytick.color": INK2, "axes.edgecolor": "#bbbbbb", "axes.titleweight": "bold",
                          "axes.titlelocation": "left", "axes.titlesize": 12})
-    fig = plt.figure(figsize=(15, 9))
+    fig = plt.figure(figsize=(15, 10))
     fig.canvas.manager.set_window_title(f"mocap_rate_tracking: {args.body}@{args.server}")
-    g = fig.add_gridspec(2, 3, height_ratios=[1, 1.5])
-    ax_rate, ax_state = fig.add_subplot(g[0, :2]), fig.add_subplot(g[0, 2])
+    g = fig.add_gridspec(2, 3, height_ratios=[1.4, 1.5])
+    top = g[0, :2].subgridspec(2, 1, hspace=0.28)
+    ax_rate, ax_state = fig.add_subplot(top[0]), fig.add_subplot(g[0, 2])
+    ax_z = fig.add_subplot(top[1], sharex=ax_rate)
     views = [(fig.add_subplot(g[1, 0]), 0, 1, "Top view x-y (m)"),
              (fig.add_subplot(g[1, 1]), 1, 2, "Side view y-z (m)"),
              (fig.add_subplot(g[1, 2]), 0, 2, "Side view x-z (m)")]
-    for ax in [ax_rate] + [v[0] for v in views]:
+    for ax in [ax_rate, ax_z] + [v[0] for v in views]:
         ax.grid(True, color=GRID, lw=0.8)
         ax.set_axisbelow(True)
         for s in ("top", "right"):
@@ -152,8 +159,12 @@ def build_window(plt, args):
                  va="bottom", fontsize=10, color=INK2)
     ax_rate.set_ylim(0, args.fps * 1.25)
     ax_rate.set_xlim(-HISTORY, 0)
-    ax_rate.set_xlabel("time (s, 0 = now)")
+    ax_rate.tick_params(labelbottom=False)
     (rate_line,) = ax_rate.plot([], [], color=BLUE, lw=2)
+    ax_z.set_title("Height z of the body (m), same time axis; colour as in the maps", pad=4)
+    ax_z.set_xlabel("time (s, 0 = now)")
+    ax_z.set_ylim(0, 2)
+    z_dots = ax_z.scatter([], [], s=6, lw=0)
     ax_state.axis("off")
     state = ax_state.text(0.0, 1.0, "", va="top", ha="left", fontsize=12, family="monospace",
                           transform=ax_state.transAxes)
@@ -181,12 +192,21 @@ def build_window(plt, args):
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     box = ax_state.get_position()
     ax_clear = fig.add_axes((box.x0, box.y0, 0.1, 0.05))
-    return fig, rate_line, state, artists, ax_clear
+    return fig, (rate_line, z_dots), state, artists, ax_clear
 
 
-def draw(survey, now, hz, rate_line, state, artists, fps):
+def draw(survey, now, hz, lines, state, artists, fps):
+    rate_line, z_dots = lines
     t = np.array(survey.rate_t) - now
     rate_line.set_data(t, np.array(survey.rate_hz))
+    if survey.height:
+        tz = np.array([(r - now, z) for r, z, _ in survey.height])
+        z_dots.set_offsets(tz)
+        z_dots.set_facecolor([c for _, _, c in survey.height])
+        top = max(2.0, tz[:, 1].max() + 0.2)
+        z_dots.axes.set_ylim(min(0.0, tz[:, 1].min() - 0.1), top)
+    else:
+        z_dots.set_offsets(np.zeros((0, 2)))
     since = now - survey.last[1] if survey.last is not None else None
     if survey.last is None:
         status = "WAITING: no frame yet"
@@ -248,7 +268,7 @@ def main():
     base = out / datetime.datetime.now().strftime("mocap_rate_tracking_%Y%m%d_%H%M%S")
     stream = Stream(binary, f"{args.body}@{args.server}", base.with_suffix(".csv"))
     survey = Survey(args.fps)
-    fig, rate_line, state, artists, ax_clear = build_window(plt, args)
+    fig, lines, state, artists, ax_clear = build_window(plt, args)
     from matplotlib.widgets import Button
     clear_button = Button(ax_clear, "Clear old data", color="#f0f0f0", hovercolor="#dcdcdc")
     seen = 0
@@ -260,7 +280,7 @@ def main():
         survey.add(rows)
         now = time.monotonic()
         hz = survey.sample_rate(now)
-        draw(survey, now, hz, rate_line, state, artists, args.fps)
+        draw(survey, now, hz, lines, state, artists, args.fps)
 
     def clear(_=None):
         survey.clear()
