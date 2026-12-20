@@ -29,7 +29,7 @@ function showTab() {
     $("tab-" + t).classList.toggle("active", t === tab);
   }
   if (tab === "saved") loadSaves();
-  requestAnimationFrame(() => { drawLive(true); drawDetail(); });
+  D.dirty = true;
 }
 window.addEventListener("hashchange", showTab);
 
@@ -39,13 +39,33 @@ const L = {epoch: 0, cursor: [0, 0, 0], log: [], gaps: [], rate: [], stats: null
 
 function serverNow() { return L.msgNow + (performance.now() - L.msgLocal) / 1000; }
 
-function hoverLive(t) { L.hover = t; drawLive(false); }
+function hoverLive(t) { L.hover = t; }   // drawn at the next animation frame
+
+// Map points are kept per view and only appended to, so a map draws only the new points.
+const MAPS = [["xy", 1, 2], ["yz", 2, 3], ["xz", 1, 3]];
+function newMapStore() {
+  const st = {};
+  for (const [k] of MAPS) st[k] = {pts: [], cr: [], b: [Infinity, -Infinity, Infinity, -Infinity]};
+  return st;
+}
+function addToMaps(st, log, gaps) {
+  for (const [k, i, j] of MAPS) {
+    const m = st[k], b = m.b;
+    const grow = (x, y) => {
+      if (x < b[0]) b[0] = x; if (x > b[1]) b[1] = x;
+      if (y < b[2]) b[2] = y; if (y > b[3]) b[3] = y;
+    };
+    for (const q of log) { m.pts.push([q[i], q[j], q[4]]); grow(q[i], q[j]); }
+    for (const q of gaps) { m.cr.push([q[i], q[j], q[4]]); grow(q[i], q[j]); }
+  }
+}
+let LM = newMapStore();
 const live = {
   rate: new Chart($("c-rate"), {xRange: [-30, 0], onHover: hoverLive}),
   z: new Chart($("c-z"), {xRange: [-30, 0], yMin: 0, yMaxAtLeast: 2, xLabel: "time (s, 0 = now)", onHover: hoverLive}),
-  xy: new Chart($("c-xy"), {equal: true}),
-  yz: new Chart($("c-yz"), {equal: true}),
-  xz: new Chart($("c-xz"), {equal: true}),
+  xy: new Chart($("c-xy"), {equal: true, cachePoints: true}),
+  yz: new Chart($("c-yz"), {equal: true, cachePoints: true}),
+  xz: new Chart($("c-xz"), {equal: true, cachePoints: true}),
 };
 
 async function connect() {
@@ -53,7 +73,9 @@ async function connect() {
   let s;
   try { s = await api("/api/snapshot"); } catch (e) { return setTimeout(connect, 2000); }
   Object.assign(L, {epoch: s.epoch, cursor: s.cursor, log: s.log, gaps: s.gaps, rate: s.rate, stats: s.stats,
-                    fps: s.fps, history: s.history, msgNow: s.now, msgLocal: performance.now(), mapsDrawn: 0});
+                    fps: s.fps, history: s.history, msgNow: s.now, msgLocal: performance.now()});
+  LM = newMapStore();
+  addToMaps(LM, s.log, s.gaps);
   $("source").textContent = `${s.body} @ ${s.server}`;
   live.rate.o.yRange = [0, s.fps * 1.25];
   const [li, gi, rt] = L.cursor;
@@ -64,11 +86,11 @@ async function connect() {
     for (const p of m.log) L.log.push(p);
     for (const p of m.gaps) L.gaps.push(p);
     for (const p of m.rate) L.rate.push(p);
+    addToMaps(LM, m.log, m.gaps);
     L.stats = m.stats; L.msgNow = m.now; L.msgLocal = performance.now();
     while (L.rate.length && L.rate[0][0] < m.now - L.history) L.rate.shift();
   };
   L.es.onerror = () => { L.es.close(); setPill("bad", "Disconnected"); setTimeout(connect, 2000); };
-  drawLive(true);
 }
 
 function setPill(kind, text) {
@@ -98,7 +120,7 @@ function timeReadouts(t, rate, zpts) {
   return [`${ts}   rate ${r ? r[1].toFixed(1) + " Hz" : "no data"}`, `${ts}   z ${z ? num(z[1], 2) + " m" : "no frame"}`];
 }
 
-function drawLive(maps) {
+function drawLive() {
   if (!$("live").classList.contains("active")) return;
   const now = serverNow();
   const rate = L.rate.map((p) => [p[0] - now, p[1]]);
@@ -113,23 +135,28 @@ function drawLive(maps) {
   live.z.set({points: zpts, readout: zr});
   live.rate.cursor = live.z.cursor = L.hover;
   live.rate.draw(); live.z.draw();
-  if (maps) drawMaps(live, L.log, L.gaps, true);
+  drawMaps(live, LM, L.log.length ? L.log[L.log.length - 1] : null);
 }
 
-function drawMaps(charts, log, gaps, ring) {
-  const last = log.length ? log[log.length - 1] : null;
-  for (const [key, i, j] of [["xy", 1, 2], ["yz", 2, 3], ["xz", 1, 3]]) {
-    charts[key].set({points: log.map((p) => [p[i], p[j], p[4]]),
-                     crosses: gaps.map((g) => [g[i], g[j], g[4]]),
-                     ring: ring && last ? [last[i], last[j]] : null});
-    charts[key].draw();
+function drawMaps(charts, st, last) {
+  for (const [k, i, j] of MAPS) {
+    charts[k].set({points: st[k].pts, crosses: st[k].cr, bounds: st[k].b, ring: last ? [last[i], last[j]] : null});
+    charts[k].draw();
   }
 }
 
+// Every animation frame: the live charts scroll smoothly and the ring follows the body.
+// Numbers are updated 10 times per second.
 let frame = 0;
 function loop() {
   frame++;
-  if (frame % 6 === 0) { updateStats(); drawLive(frame % 18 === 0); }   // 10 Hz, maps 3.3 Hz
+  if ($("live").classList.contains("active")) {
+    drawLive();
+    if (frame % 6 === 0) updateStats();
+  } else if (D.dirty) {
+    D.dirty = false;
+    drawDetail();
+  }
   requestAnimationFrame(loop);
 }
 
@@ -153,14 +180,14 @@ document.addEventListener("keydown", (e) => {
 $("logout").onclick = async () => { await api("/api/logout", {}); location.href = "/login"; };
 
 // ---------------------------------------------------------------- saved surveys
-const D = {name: null, data: null, hover: null};
-function hoverDetail(t) { D.hover = t; drawDetail(); }
+const D = {name: null, data: null, hover: null, maps: newMapStore(), dirty: true};
+function hoverDetail(t) { D.hover = t; D.dirty = true; }
 const detail = {
   rate: new Chart($("d-rate"), {onHover: hoverDetail, yMin: 0}),
   z: new Chart($("d-z"), {yMin: 0, yMaxAtLeast: 2, xLabel: "time from the start (s)", onHover: hoverDetail}),
-  xy: new Chart($("d-xy"), {equal: true}),
-  yz: new Chart($("d-yz"), {equal: true}),
-  xz: new Chart($("d-xz"), {equal: true}),
+  xy: new Chart($("d-xy"), {equal: true, cachePoints: true}),
+  yz: new Chart($("d-yz"), {equal: true, cachePoints: true}),
+  xz: new Chart($("d-xz"), {equal: true, cachePoints: true}),
 };
 
 async function loadSaves() {
@@ -186,17 +213,19 @@ async function loadSaves() {
 }
 
 async function select(name) {
-  D.name = name; D.data = null; D.hover = null;
+  D.name = name; D.data = null; D.hover = null; D.dirty = true;
   for (const li of $("save-list").children) li.classList.toggle("active", li.dataset.name === name);
   $("btn-rename").disabled = $("btn-delete").disabled = !name;
   $("btn-download").style.display = name ? "" : "none";
   $("d-title").textContent = name || "Select a survey";
   $("d-stats").innerHTML = "";
-  if (!name) return drawDetail();
+  if (!name) return;
   $("btn-download").href = `/api/saves/${encodeURIComponent(name)}/data.csv`;
   const d = await api(`/api/saves/${encodeURIComponent(name)}`);
   if (D.name !== name) return;
   D.data = d;
+  D.maps = newMapStore();
+  addToMaps(D.maps, d.log, d.gaps);
   const s = d.stats, i = d.info;
   $("d-stats").innerHTML = `
     <div class="stat"><div class="label">Duration</div><div class="value">${(i.duration_s ?? 0).toFixed(1)} <small>s</small></div></div>
@@ -204,7 +233,7 @@ async function select(name) {
     <div class="stat"><div class="label">Frames received</div><div class="value">${s.frames}</div></div>
     <div class="stat"><div class="label">Gaps</div><div class="value">${s.gaps}</div></div>`;
   detail.rate.o.yRange = [0, d.fps * 1.25];
-  drawDetail();
+  D.dirty = true;
 }
 
 function drawDetail() {
@@ -223,7 +252,7 @@ function drawDetail() {
   detail.z.set({points: zpts, readout: zr});
   detail.rate.cursor = detail.z.cursor = D.hover;
   detail.rate.draw(); detail.z.draw();
-  drawMaps(detail, d.log, d.gaps, false);
+  drawMaps(detail, D.maps, null);
 }
 
 $("btn-rename").onclick = async () => {
@@ -242,7 +271,7 @@ $("btn-delete").onclick = async () => {
   } catch (e) { toast("Not deleted: " + e.message); }
 };
 
-window.addEventListener("resize", () => { drawLive(true); drawDetail(); });
+window.addEventListener("resize", () => { D.dirty = true; });
 showTab();
 connect();
 loop();

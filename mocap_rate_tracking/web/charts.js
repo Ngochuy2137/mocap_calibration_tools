@@ -45,6 +45,11 @@ class Chart {
 
   ranges(w, h) {
     const d = this.data;
+    if (d.bounds) {   // [xmin, xmax, ymin, ymax] given by the caller: no scan of all points
+      let [x0, x1, y0, y1] = d.bounds;
+      if (!isFinite(x0)) { x0 = 0; x1 = 1; y0 = 0; y1 = 1; }
+      return this.fit(x0, x1, y0, y1, w, h);
+    }
     let xs = [], ys = [];
     const take = (x, y) => { xs.push(x); ys.push(y); };
     (d.lines || []).forEach((l) => l.pts.forEach((p) => take(p[0], p[1])));
@@ -57,6 +62,10 @@ class Chart {
     else if (xs.length) { x0 = min(xs); x1 = max(xs); } else { x0 = 0; x1 = 1; }
     if (this.o.yRange) [y0, y1] = this.o.yRange;
     else if (ys.length) { y0 = min(ys); y1 = max(ys); } else { y0 = 0; y1 = 1; }
+    return this.fit(x0, x1, y0, y1, w, h);
+  }
+
+  fit(x0, x1, y0, y1, w, h) {
     if (this.o.yMin !== undefined) y0 = Math.min(this.o.yMin, y0);
     if (this.o.yMaxAtLeast !== undefined) y1 = Math.max(this.o.yMaxAtLeast, y1);
     if (this.o.equal) {
@@ -89,7 +98,7 @@ class Chart {
     this.x0 = x0; this.sx = w / (x1 - x0);
     const X = (x) => p.l + (x - x0) * this.sx;
     const Y = (y) => p.t + h - (y - y0) * (h / (y1 - y0));
-    const font = getComputedStyle(document.body).fontFamily;
+    const font = Chart.font || (Chart.font = getComputedStyle(document.body).fontFamily);
 
     // grid and tick labels
     g.font = `14px ${font}`;
@@ -134,9 +143,34 @@ class Chart {
       g.stroke();
     }
     const r = this.o.pointSize || 2.2;
-    for (const ci of [0, 1, 2]) {   // good first, bad last (on top)
-      g.fillStyle = POINT_COLORS[ci];
-      for (const q of d.points || []) if (q[2] === ci) g.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
+    const pts = d.points || [];
+    if (this.o.cachePoints) {
+      // Points are kept on a second canvas; only new points are drawn, unless the axes,
+      // the size or the point list changed. The caller appends to the same array.
+      const key = [c.width, c.height, x0, x1, y0, y1].join(",");
+      if (!this.layer) this.layer = document.createElement("canvas");
+      const lay = this.layer;
+      if (this.layerKey !== key || this.layerPts !== pts || this.layerDrawn > pts.length) {
+        lay.width = c.width; lay.height = c.height;
+        this.layerKey = key; this.layerPts = pts; this.layerDrawn = 0;
+      }
+      const lg = lay.getContext("2d");
+      lg.setTransform(dpr, 0, 0, dpr, 0, 0);
+      let ci = -1;
+      for (let k = this.layerDrawn; k < pts.length; k++) {
+        const q = pts[k];
+        if (q[2] !== ci) { ci = q[2]; lg.fillStyle = POINT_COLORS[ci]; }
+        lg.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
+      }
+      this.layerDrawn = pts.length;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawImage(lay, 0, 0);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    } else {
+      for (const ci of [0, 1, 2]) {   // good first, bad last (on top)
+        g.fillStyle = POINT_COLORS[ci];
+        for (const q of pts) if (q[2] === ci) g.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
+      }
     }
     g.strokeStyle = COLORS.bad; g.lineWidth = 2;
     for (const q of d.crosses || []) {
