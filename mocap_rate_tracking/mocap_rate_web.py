@@ -19,6 +19,7 @@ import argparse
 import http.server
 import ipaddress
 import json
+import signal
 import sys
 import threading
 import time
@@ -256,11 +257,20 @@ def main():
     p.add_argument("--out", default=str(ROOT / "recordings"), help="folder for the saves (saves/ inside it)")
     args = p.parse_args()
 
+    # Take the port first: if it is busy, stop before vrpn_stream starts.
+    try:
+        server = http.server.ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    except OSError as e:
+        sys.exit(f"Port {args.port} is in use ({e.strerror}). Another copy of this page may run: "
+                 f"stop it, or find it with: ss -ltnp | grep :{args.port}")
+    server.daemon_threads = True
+
+    def on_term(signum, frame):   # stop cleanly on kill (SIGTERM) as on Ctrl+C
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, on_term)
     Handler.allowed = [ipaddress.ip_network(n.strip()) for n in args.allow.split(",") if n.strip()]
     Handler.tracker = Tracker(args)
     Handler.tracker.start()
-    server = http.server.ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
-    server.daemon_threads = True
     print(f"Reading {args.body}@{args.server}. Open http://localhost:{args.port} "
           f"(allowed networks: {args.allow}, view only; this computer can change data). Ctrl+C stops.")
     try:

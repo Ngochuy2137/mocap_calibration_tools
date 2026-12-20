@@ -6,6 +6,7 @@ A frame is one row: stamp, receive, x, y, z, qx, qy, qz, qw
 A frame is lost when two stamps are more than 1.5 frame periods apart.
 """
 import collections
+import ctypes
 import signal
 import subprocess
 import threading
@@ -103,6 +104,12 @@ def replay(rows, fps, step=0.1):
     return s
 
 
+def die_with_parent():
+    """preexec_fn for subprocess.Popen: the kernel sends SIGTERM to the child when this program
+    ends, however it ends (Ctrl+C, kill -9, or an error at start). Linux only (prctl)."""
+    ctypes.CDLL("libc.so.6").prctl(1, signal.SIGTERM)   # 1 = PR_SET_PDEATHSIG
+
+
 class Stream:
     """Runs vrpn_stream and gives each frame to on_row. Restarts it if it stops."""
 
@@ -115,7 +122,8 @@ class Stream:
     def _run(self):
         while self.running:
             self.proc = subprocess.Popen([self.binary, self.target], stdout=subprocess.PIPE,
-                                         stderr=subprocess.DEVNULL, text=True, bufsize=1)
+                                         stderr=subprocess.DEVNULL, text=True, bufsize=1,
+                                         preexec_fn=die_with_parent)
             for line in self.proc.stdout:
                 try:
                     row = tuple(float(v) for v in line.split(","))

@@ -27,6 +27,7 @@ of this repository:
 """
 import argparse
 import collections
+import ctypes
 import datetime
 import signal
 import subprocess
@@ -54,7 +55,9 @@ class Stream:
 
     def __init__(self, binary, target):
         self.rows, self.lock = [], threading.Lock()
-        self.proc = subprocess.Popen([str(binary), target], stdout=subprocess.PIPE, text=True, bufsize=1)
+        # The kernel ends vrpn_stream when this program ends, however it ends (prctl PR_SET_PDEATHSIG = 1).
+        self.proc = subprocess.Popen([str(binary), target], stdout=subprocess.PIPE, text=True, bufsize=1,
+                                     preexec_fn=lambda: ctypes.CDLL("libc.so.6").prctl(1, signal.SIGTERM))
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self):
