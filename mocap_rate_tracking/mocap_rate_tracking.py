@@ -162,12 +162,20 @@ def build_window(plt, args):
         ax.set_title(title)
         ax.set_xlabel("xyz"[i] + " (m)")
         ax.set_ylabel("xyz"[j] + " (m)")
-        dots = {c: ax.scatter([], [], s=6, color=c, lw=0, label=l) for c, l in
-                ((GOOD, "good (95% or more)"), (LOW, "low (60-95%)"), (BAD, "bad (under 60%)"))}
-        cross = ax.scatter([], [], marker="x", color=BAD, lw=2, label="last seen before a gap")
-        (now,) = ax.plot([], [], "o", ms=12, mfc="none", mec=INK, mew=2, label="now")
+        dots = {c: ax.scatter([], [], s=6, color=c, lw=0) for c in (GOOD, LOW, BAD)}
+        cross = ax.scatter([], [], marker="x", color=BAD, lw=2)
+        (now,) = ax.plot([], [], "o", ms=12, mfc="none", mec=INK, mew=2)
         artists.append((ax, i, j, dots, cross, now))
-    artists[0][0].legend(loc="upper left", fontsize=9, frameon=True, framealpha=0.85, markerscale=1.5)
+    # Legend with small, equal-size symbols (the map symbols themselves are bigger or smaller).
+    from matplotlib.lines import Line2D
+    dot = dict(marker="o", ls="none", ms=5, mew=0)
+    handles = [Line2D([], [], color=GOOD, label="95% or more", **dot),
+               Line2D([], [], color=LOW, label="60-95%", **dot),
+               Line2D([], [], color=BAD, label="under 60%", **dot),
+               Line2D([], [], marker="x", ls="none", ms=6, mew=1.5, color=BAD, label="last point before a gap"),
+               Line2D([], [], marker="o", ls="none", ms=6, mfc="none", mec=INK, mew=1.2, label="body now")]
+    artists[0][0].legend(handles=handles, loc="upper left", fontsize=9, frameon=True, framealpha=0.85,
+                         title="Frames received (last 0.25 s)", title_fontsize=9, alignment="left")
     fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Clear button or key c = "
              "remove old data, key s = save picture. Close the window to stop.", fontsize=10, color=INK2)
     fig.tight_layout(rect=(0, 0.02, 1, 1))

@@ -61,6 +61,14 @@ conda activate mocap_calibration_tools
 python3 mocap_rate_tracking/mocap_rate_tracking.py --body box --server 192.168.1.10
 ```
 
+If the terminal says `conda: command not found` (conda is not loaded in this shell), call
+the Python of the environment directly. The path below is for a Miniforge install in the
+home folder; change it if conda is installed elsewhere:
+
+```bash
+~/miniforge3/envs/mocap_calibration_tools/bin/python mocap_rate_tracking/mocap_rate_tracking.py --body box --server 192.168.1.10
+```
+
 `--body` is the rigid body name in Motive and `--server` the IP address of the Motive PC.
 `--fps` is the Motive frame rate (default 120). A window opens and updates 10 times per
 second. Walk slowly with the rigid body through the whole area you need, at every height
