@@ -8,7 +8,8 @@ VRPN stream of Motive directly, so they need no ROS.
 - [1. Tools](#1-tools)
 - [2. Setup](#2-setup)
   - [2.1. Before you start](#21-before-you-start)
-  - [2.2. Build and Python environment](#22-build-and-python-environment)
+  - [2.2. Where to run the tool](#22-where-to-run-the-tool)
+  - [2.3. Build and Python environment](#23-build-and-python-environment)
 - [3. mocap_rate_tracking (web page)](#3-mocap_rate_tracking-web-page)
   - [3.1. Set the password (once)](#31-set-the-password-once)
   - [3.2. Run it](#32-run-it)
@@ -32,7 +33,7 @@ VRPN stream of Motive directly, so they need no ROS.
 
 - A Linux computer on the same network as the Motive PC (here: the tool computer, 192.168.1.20). The
   tool runs there; you look at it in a web browser on that computer or on another
-  computer of the mocap network.
+  computer of the mocap network. See [2.2. Where to run the tool](#22-where-to-run-the-tool).
 - In Motive (Streaming pane): "Broadcast Frame Data" on, VRPN streaming on (port 3883),
   and the rigid body you want to track created and active. The rigid body name must not
   start with a digit if you also use it with ROS (`vrpn_mocap`).
@@ -40,7 +41,22 @@ VRPN stream of Motive directly, so they need no ROS.
   pip into `build/`.
 - conda (for example Miniforge), for the Python packages.
 
-### 2.2. Build and Python environment
+### 2.2. Where to run the tool
+
+Run the tool on a computer that is connected to the mocap network **by an Ethernet
+cable** (here: the tool computer). Other computers, for example a laptop on Wi-Fi, only open the web
+page to look at it.
+
+Why: the tool counts lost frames from the frames it receives. On a cable the network
+loses almost nothing, so the lost frames you see are frames that Motive did not send: places the cameras do not cover well. On Wi-Fi,
+frames lost or delayed by the radio link add to them, and you cannot tell the two causes
+apart.
+
+A laptop (also a Mac) can still be used to watch the page while you walk with the body:
+join the mocap network (cable, or its Wi-Fi) and open http://192.168.1.20:8780. Nothing
+needs to be installed on the laptop.
+
+### 2.3. Build and Python environment
 
 Run once, from the root of this repository:
 
