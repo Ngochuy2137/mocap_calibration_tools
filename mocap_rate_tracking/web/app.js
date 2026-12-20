@@ -7,7 +7,6 @@ const api = async (path, body) => {
     method: "POST", body: JSON.stringify(body),
     headers: {"Content-Type": "application/json", "X-Requested-By": "mocap_rate_web"}};
   const r = await fetch(path, opts);
-  if (r.status === 401) { location.href = "/login"; throw new Error("login needed"); }
   const data = await r.json();
   if (!r.ok) throw new Error(data.error || r.statusText);
   return data;
@@ -23,7 +22,8 @@ const num = (v, d) => v.toFixed(d).replace("-", "−");
 
 // ---------------------------------------------------------------- tabs
 function showTab() {
-  const tab = location.hash === "#saved" ? "saved" : "live";
+  // The links use "#/saved", not "#saved": a hash equal to an element id would scroll the page.
+  const tab = location.hash.endsWith("saved") ? "saved" : "live";
   for (const t of ["live", "saved"]) {
     $(t).classList.toggle("active", t === tab);
     $("tab-" + t).classList.toggle("active", t === tab);
@@ -173,11 +173,13 @@ $("btn-save").onclick = async () => {
 };
 document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (document.body.classList.contains("view-only")) return;
   if (!$("live").classList.contains("active")) return;
   if (e.key === "s") $("btn-save").click();
   if (e.key === "c") $("btn-clear").click();
 });
-$("logout").onclick = async () => { await api("/api/logout", {}); location.href = "/login"; };
+// Only the computer that runs the tool may change data; other computers only view.
+api("/api/role").then((r) => document.body.classList.toggle("view-only", !r.can_change));
 
 // ---------------------------------------------------------------- saved surveys
 const D = {name: null, data: null, hover: null, maps: newMapStore(), dirty: true};

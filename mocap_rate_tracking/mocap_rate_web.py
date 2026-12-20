@@ -6,26 +6,19 @@ body, and serves a web page with:
   and the buttons Clear (start a new survey) and Save (keep the frames since the last clear);
 - Saved: the saved surveys, with their charts; rename, delete, download the CSV.
 
-Who can open it: only computers in the allowed networks (default: the mocap network
-192.168.1.0/24, and this computer itself), and only after login with the password.
-Set the password once with --set-password; it is stored as a salted hash in
-~/.config/mocap_calibration_tools/web_password (not in this repository).
+Who can open it: this computer and the computers in the allowed networks (default: the
+mocap network 192.168.1.0/24). There is no login. Only this computer can change data
+(Save, Clear, Rename, Delete); the other computers can only view.
 
 Example, from the root of this repository:
-  python3 mocap_rate_tracking/mocap_rate_web.py --set-password
   python3 mocap_rate_tracking/mocap_rate_web.py --body box --server 192.168.1.10
 Then open http://localhost:8780 on this computer, or http://<its mocap IP>:8780 on another
 computer of the mocap network.
 """
 import argparse
-import getpass
-import hashlib
-import hmac
 import http.server
 import ipaddress
 import json
-import os
-import secrets
 import sys
 import threading
 import time
@@ -37,33 +30,7 @@ import saves
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = Path(__file__).resolve().parent / "web"
-PASSWORD_FILE = Path.home() / ".config" / "mocap_calibration_tools" / "web_password"
-SESSION_HOURS = 12
 MAX_MAP_POINTS = 30000   # older frames are thinned to this many points when a page loads
-
-
-# ---------------------------------------------------------------- password and sessions
-def hash_password(password, salt=None):
-    salt = salt or secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000).hex()
-    return f"{salt}${digest}"
-
-
-def check_password(password, stored):
-    salt, _ = stored.split("$", 1)
-    return hmac.compare_digest(hash_password(password, salt), stored)
-
-
-def set_password():
-    first = getpass.getpass("New password for the mocap_rate_tracking web page: ")
-    if not first:
-        sys.exit("The password is empty. Nothing changed.")
-    if getpass.getpass("Same password again: ") != first:
-        sys.exit("The two passwords are different. Nothing changed.")
-    PASSWORD_FILE.parent.mkdir(parents=True, exist_ok=True)
-    PASSWORD_FILE.write_text(hash_password(first) + "\n")
-    os.chmod(PASSWORD_FILE, 0o600)
-    print(f"Saved the password hash to {PASSWORD_FILE}")
 
 
 # ---------------------------------------------------------------- shared state
@@ -157,8 +124,6 @@ def rnd(items):
 class Handler(http.server.BaseHTTPRequestHandler):
     tracker = None
     allowed = []
-    password = ""
-    sessions = {}   # token -> expiry time
 
     def log_message(self, *a):
         pass
@@ -168,13 +133,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         ip = ipaddress.ip_address(self.client_address[0])
         return ip.is_loopback or any(ip in net for net in self.allowed)
 
-    def logged_in(self):
-        cookie = self.headers.get("Cookie", "")
-        for part in cookie.split(";"):
-            k, _, v = part.strip().partition("=")
-            if k == "mrt_session" and self.sessions.get(v, 0) > time.time():
-                return True
-        return False
+    def can_change(self):
+        """True if the browser runs on this computer: only then may it change data."""
+        client = self.client_address[0]
+        return ipaddress.ip_address(client).is_loopback or client == self.connection.getsockname()[0]
 
     def send(self, code, body, ctype="application/json", headers=()):
         data = body if isinstance(body, bytes) else (json.dumps(body) if ctype == "application/json" else body).encode()
@@ -199,18 +161,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self.client_allowed():
             return self.send(403, "Forbidden: this page is only for the mocap network.", "text/plain")
         path = urllib.parse.urlparse(self.path).path
-        if path == "/login":
-            return self.file(WEB / "login.html", "text/html")
-        if path in ("/style.css",):
+        if path == "/style.css":
             return self.file(WEB / "style.css", "text/css")
-        if not self.logged_in():
-            if path.startswith("/api/"):
-                return self.send(401, {"error": "login needed"})
-            return self.send(303, b"", "text/plain", [("Location", "/login")])
         if path == "/":
             return self.file(WEB / "index.html", "text/html")
         if path in ("/app.js", "/charts.js"):
             return self.file(WEB / path[1:], "text/javascript")
+        if path == "/api/role":
+            return self.send(200, {"can_change": self.can_change()})
         if path == "/api/snapshot":
             return self.send(200, self.tracker.snapshot())
         if path == "/api/events":
@@ -237,28 +195,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         # A custom header that a form on another site cannot send: blocks cross-site requests.
         if self.headers.get("X-Requested-By") != "mocap_rate_web":
             return self.send(400, {"error": "missing header"})
+        if not self.can_change():
+            return self.send(403, {"error": "View only: only the computer that runs the tool can change data."})
         path = urllib.parse.urlparse(self.path).path
-        if path == "/api/login":
-            pw = str(self.body_json().get("password", ""))
-            if not check_password(pw, self.password):
-                time.sleep(1)   # slows down guessing
-                return self.send(401, {"error": "Wrong password."})
-            token = secrets.token_urlsafe(32)
-            now = time.time()
-            for t in [t for t, exp in self.sessions.items() if exp < now]:
-                del self.sessions[t]
-            self.sessions[token] = now + SESSION_HOURS * 3600
-            cookie = f"mrt_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={SESSION_HOURS * 3600}"
-            return self.send(200, {"ok": True}, headers=[("Set-Cookie", cookie)])
-        if not self.logged_in():
-            return self.send(401, {"error": "login needed"})
         try:
-            if path == "/api/logout":
-                for part in self.headers.get("Cookie", "").split(";"):
-                    k, _, v = part.strip().partition("=")
-                    if k == "mrt_session":
-                        self.sessions.pop(v, None)
-                return self.send(200, {"ok": True}, headers=[("Set-Cookie", "mrt_session=; Path=/; Max-Age=0")])
             if path == "/api/clear":
                 self.tracker.clear()
                 return self.send(200, {"ok": True})
@@ -292,7 +232,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         epoch = int(q.get("epoch", ["0"])[0])
         cursor = [int(q.get("li", ["0"])[0]), int(q.get("gi", ["0"])[0]), float(q.get("rt", ["0"])[0])]
         try:
-            while self.logged_in():
+            while True:
                 msg, cursor = self.tracker.changes(epoch, cursor)
                 self.wfile.write(f"data: {json.dumps(msg)}\n\n".encode())
                 self.wfile.flush()
@@ -313,21 +253,15 @@ def main():
                    help="networks that may open the page, comma separated (default: 192.168.1.0/24); "
                         "this computer itself is always allowed")
     p.add_argument("--out", default=str(ROOT / "recordings"), help="folder for the saves (saves/ inside it)")
-    p.add_argument("--set-password", action="store_true", help="set the login password, then exit")
     args = p.parse_args()
 
-    if args.set_password:
-        return set_password()
-    if not PASSWORD_FILE.is_file():
-        sys.exit(f"No password yet. Set one first:\n  {sys.executable} {sys.argv[0]} --set-password")
-    Handler.password = PASSWORD_FILE.read_text().strip()
     Handler.allowed = [ipaddress.ip_network(n.strip()) for n in args.allow.split(",") if n.strip()]
     Handler.tracker = Tracker(args)
     Handler.tracker.start()
     server = http.server.ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
     server.daemon_threads = True
     print(f"Reading {args.body}@{args.server}. Open http://localhost:{args.port} "
-          f"(allowed networks: {args.allow}, and this computer). Ctrl+C stops.")
+          f"(allowed networks: {args.allow}, view only; this computer can change data). Ctrl+C stops.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

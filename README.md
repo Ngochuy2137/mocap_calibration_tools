@@ -13,12 +13,11 @@ VRPN stream of Motive directly, so they need no ROS.
   - [2.4. Build](#24-build)
   - [2.5. Python](#25-python)
 - [3. mocap_rate_tracking (web page)](#3-mocap_rate_tracking-web-page)
-  - [3.1. Set the password (once)](#31-set-the-password-once)
-  - [3.2. Run it](#32-run-it)
-  - [3.3. Open the page](#33-open-the-page)
-  - [3.4. Read the page](#34-read-the-page)
-  - [3.5. Saved files](#35-saved-files)
-  - [3.6. Problems](#36-problems)
+  - [3.1. Run it](#31-run-it)
+  - [3.2. Open the page](#32-open-the-page)
+  - [3.3. Read the page](#33-read-the-page)
+  - [3.4. Saved files](#34-saved-files)
+  - [3.5. Problems](#35-problems)
 - [4. Old window version (mocap_rate_tracking.py)](#4-old-window-version-mocap_rate_trackingpy)
   - [4.1. Run it](#41-run-it)
   - [4.2. Read the window](#42-read-the-window)
@@ -110,23 +109,15 @@ for a Miniforge install in the home folder.
 ## 3. mocap_rate_tracking (web page)
 
 The tool runs on the computer that receives the Motive stream (the tool computer) and shows a web page.
-Only computers of the mocap network (192.168.1.0/24) and the tool computer itself can open it, and
-only after login with a password.
+Only the tool computer itself and computers of the mocap network (192.168.1.0/24) can open it. There
+is no login:
 
-### 3.1. Set the password (once)
+- **On the tool computer** you can use every button: Save, Clear, Rename and Delete.
+- **Other computers only view.** They see the live survey and the saved surveys and can
+  download a CSV, but the buttons that change data are hidden, and the tool refuses
+  these actions from them. The page shows "View only" at the top right.
 
-From the root of this repository:
-
-```bash
-python3 mocap_rate_tracking/mocap_rate_web.py --set-password
-```
-
-It asks for the password twice and stores only a salted hash in
-`~/.config/mocap_calibration_tools/web_password` (not in this repository). Run it again
-to change the password; people who are logged in stay logged in until they log out or
-for 12 hours.
-
-### 3.2. Run it
+### 3.1. Run it
 
 From the root of this repository, on the tool computer:
 
@@ -143,20 +134,16 @@ to stop. Options:
 - `--allow`: networks that may open the page (default `192.168.1.0/24`; the tool computer itself is
   always allowed). Other computers get "403 Forbidden".
 
-### 3.3. Open the page
+### 3.2. Open the page
 
 - On the tool computer: http://localhost:8780
 - On another computer of the mocap network: http://192.168.1.20:8780
 
-Log in with the password. Everyone who is logged in sees the same live survey and can
-press Save, Clear, Rename and Delete.
-
-Note: the page uses plain HTTP, so the password is sent unencrypted inside the mocap
-network. Do not reuse an important password. If a firewall on the tool computer blocks the port, allow
+Everyone sees the same live survey. If a firewall on the tool computer blocks the port, allow
 it only from the mocap network, for example
 `sudo ufw allow from 192.168.1.0/24 to any port 8780 proto tcp`.
 
-### 3.4. Read the page
+### 3.3. Read the page
 
 **Live** tab:
 
@@ -173,7 +160,7 @@ it only from the mocap network, for example
   went since the last clear, with the same colours. A red cross is the last position seen
   before a gap; a bigger cross is a longer gap. The black ring is the body now.
 - **Right side:** rate, lost frames, frames, gaps and last position since the last clear;
-  the buttons:
+  the buttons (only on the tool computer):
   - **Save data** (key `s`): saves the frames since the last clear. Type a name first if
     you want one (letters, digits, `.`, `_`, `-`); without a name the folder is
     `<date>_<time>`.
@@ -190,9 +177,10 @@ A slow network shows as a lower rate line without crosses.
 
 **Saved surveys** tab: the list of saves (newest first, with frames, lost percent and
 duration). Select one to see its charts (time from the start of the save). The buttons
-**Rename**, **Download CSV** and **Delete** (asks first) act on the selected save.
+**Rename**, **Download CSV** and **Delete** (asks first) act on the selected save; other
+computers have only Download CSV.
 
-### 3.5. Saved files
+### 3.4. Saved files
 
 Each save is a folder `recordings/saves/<name>/` (not in git):
 
@@ -201,16 +189,16 @@ Each save is a folder `recordings/saves/<name>/` (not in git):
 - `info.json`: save time, frames, lost frames, lost percent, duration (s);
 - `window.png`: only in saves made by the old window version.
 
-### 3.6. Problems
+### 3.5. Problems
 
 | What you see | What to check |
 |---|---|
 | `.../build/vrpn_stream is missing: run build.sh first` | Run `bash build.sh` (section 2.4). |
-| `No password yet` | Set one (section 3.1). |
 | `OSError: [Errno 98] Address already in use` | Another program uses port 8780, often an older copy of this tool. Stop it, or start with another port, for example `--port 8781`. |
 | The page stays at `NO DATA` or `WAITING` | In Motive: VRPN streaming is on and the rigid body is active and seen by the cameras. The `--body` name matches the name in Motive exactly (case too). `--server` is the IP address of the Motive PC. This computer can reach it: `ping 192.168.1.10`. |
 | Another computer gets "403 Forbidden" | Its address is not in `--allow`. It must be in the mocap network 192.168.1.0/24. |
-| Another computer cannot open the page at all | A firewall on the tool computer blocks port 8780 (section 3.3), or the computer is not in the mocap network. |
+| The buttons Save, Clear, Rename and Delete are missing ("View only") | Normal on computers other than the tool computer. Use the page on the tool computer to change data. |
+| Another computer cannot open the page at all | A firewall on the tool computer blocks port 8780 (section 3.2), or the computer is not in the mocap network. |
 
 ## 4. Old window version (mocap_rate_tracking.py)
 
@@ -285,4 +273,4 @@ send. A slow network shows as a lower rate line without crosses.
 
 ### 4.3. Output files
 
-The same as the web version: one folder per save in `recordings/saves/` (section 3.5).
+The same as the web version: one folder per save in `recordings/saves/` (section 3.4).

@@ -12,11 +12,11 @@
   <span class="source" id="source"></span>
   <span class="pill wait" id="pill" role="status"><span class="dot"></span><span id="pill-text">Connecting</span></span>
   <nav>
-    <a href="#live" id="tab-live">Live</a>
-    <a href="#saved" id="tab-saved">Saved surveys</a>
+    <a href="#/live" id="tab-live">Live</a>
+    <a href="#/saved" id="tab-saved">Saved surveys</a>
   </nav>
   <span class="spacer"></span>
-  <button class="link-button" id="logout">Log out</button>
+  <span class="view-only-label">View only</span>
 </header>
 
 <main>
@@ -52,11 +52,12 @@
       <div class="card">
         <h2>Survey</h2>
         <div class="actions">
-          <input type="text" id="save-name" placeholder="Name (optional), e.g. throw_01" aria-label="Save name">
-          <button class="btn primary" id="btn-save">Save data <kbd>s</kbd></button>
-          <button class="btn" id="btn-clear">Clear old data <kbd>c</kbd></button>
+          <input class="control" type="text" id="save-name" placeholder="Name (optional), e.g. throw_01" aria-label="Save name">
+          <button class="btn primary control" id="btn-save">Save data <kbd>s</kbd></button>
+          <button class="btn control" id="btn-clear">Clear old data <kbd>c</kbd></button>
         </div>
-        <p class="note">Save keeps the frames since the last clear. Clear starts a new survey; frames not saved are dropped.</p>
+        <p class="note view-only-note">View only. Save and Clear work only on the computer that runs the tool (the tool computer).</p>
+        <p class="note control">Save keeps the frames since the last clear. Clear starts a new survey; frames not saved are dropped.</p>
       </div>
       <div class="card">
         <h2>Frames received <span class="sub">· last 0.25 s</span></h2>
@@ -85,9 +86,9 @@
         <h2 id="d-title">Select a survey</h2>
         <div class="stats" id="d-stats"></div>
         <div class="row" style="margin-top: 14px">
-          <button class="btn" id="btn-rename" disabled>Rename</button>
+          <button class="btn control" id="btn-rename" disabled>Rename</button>
           <a class="btn" id="btn-download" href="#" download style="text-decoration: none; display: none">Download CSV</a>
-          <button class="btn danger" id="btn-delete" disabled>Delete</button>
+          <button class="btn danger control" id="btn-delete" disabled>Delete</button>
         </div>
       </div>
       <div class="card">

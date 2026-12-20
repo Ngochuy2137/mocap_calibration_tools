@@ -46,14 +46,6 @@ nav a {
 nav a.active { background: #e8f0fb; color: var(--accent-dark); }
 nav a:hover:not(.active) { background: #f0f1f3; }
 header .spacer { flex: 1; }
-.link-button {
-  background: none;
-  border: none;
-  color: var(--ink2);
-  cursor: pointer;
-  padding: 8px;
-  text-decoration: underline;
-}
 
 /* ---------- status pill */
 .pill {
@@ -107,6 +99,11 @@ canvas.map { height: 260px; }
 .sym.cross { color: var(--bad); font-weight: 700; }
 .sym.ring::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); }
 .note { color: var(--ink2); font-size: 0.9rem; margin: 10px 0 0; }
+/* Computers other than the one that runs the tool only view: hide the buttons that change data. */
+.view-only-label, .view-only-note { display: none; }
+.view-only .view-only-label { display: inline; color: var(--ink2); font-weight: 600; }
+.view-only .view-only-note { display: block; margin-top: 0; }
+.view-only .control { display: none; }
 
 /* ---------- buttons and inputs */
 .actions { display: grid; gap: 10px; }
@@ -127,7 +124,7 @@ canvas.map { height: 260px; }
 .btn.danger:hover { background: #fde8e8; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
-input[type=text], input[type=password] {
+input[type=text] {
   width: 100%;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -166,20 +163,6 @@ kbd { background: #eef0f2; border: 1px solid var(--line); border-radius: 4px; pa
   pointer-events: none;
 }
 #toast.show { opacity: 1; }
-
-/* ---------- login */
-.login-box {
-  max-width: 380px;
-  margin: 12vh auto;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 28px;
-  display: grid;
-  gap: 14px;
-}
-.login-box h1 { font-size: 1.3rem; margin: 0; }
-.error { color: #b42324; min-height: 1.4em; margin: 0; }
 
 @media (max-width: 1100px) {
   #live.active, #saved.active { grid-template-columns: minmax(0, 1fr); }
