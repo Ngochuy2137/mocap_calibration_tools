@@ -85,7 +85,10 @@ keeps every frame. The key `s` saves a picture. Close the window, or press Ctrl+
   on the dashed line (the Motive frame rate). A drop means Motive lost the body there.
 - **Top left, under the rate line: height z** of the body (m) on the same time axis, with
   the same colours as the maps. A hole in it is a time with no frames. Read the two charts
-  together to see at which height the rate drops.
+  together to see at which height the rate drops. The two charts have the same size.
+- **Mouse on a time chart:** move the mouse over the rate chart or the height chart. A
+  vertical line marks that time on both charts, and the lower left corner of each chart
+  shows the time, the rate and the height z at that time.
 - **Top right, state:** `OK`, `LOW RATE` (under 95% of the frame rate) or `NO DATA` (no
   frame for more than 0.2 s), the frames and lost frames so far, and the last position.
 - **Bottom, three maps:** the path seen from the top (x-y) and from two sides (y-z, x-z).

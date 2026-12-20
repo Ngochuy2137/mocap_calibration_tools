@@ -9,6 +9,8 @@ Walk around the capture area with the rigid body (for example the box). The wind
   60%). A cross marks the last position seen before a gap; a bigger cross is a longer gap.
 So the maps show which parts of the area the cameras do not cover well.
 
+Move the mouse over the rate chart or the height chart: a vertical line marks that time on
+both charts, and the values at that time show in the lower left corner of each chart.
 The "Clear" button (or the key "c") removes the old data from the window: the maps, the
 counts and the rate chart. Use it to start a new survey. The key "s" saves a picture.
 Closing the window or Ctrl+C stops it. Every frame is saved to
@@ -139,15 +141,15 @@ def build_window(plt, args):
     plt.rcParams.update({"font.size": 11, "text.color": INK, "axes.labelcolor": INK, "xtick.color": INK2,
                          "ytick.color": INK2, "axes.edgecolor": "#bbbbbb", "axes.titleweight": "bold",
                          "axes.titlelocation": "left", "axes.titlesize": 12})
-    fig = plt.figure(figsize=(15, 10))
+    fig = plt.figure(figsize=(15, 11))
     fig.canvas.manager.set_window_title(f"mocap_rate_tracking: {args.body}@{args.server}")
-    g = fig.add_gridspec(2, 3, height_ratios=[1.4, 1.5])
-    top = g[0, :2].subgridspec(2, 1, hspace=0.28)
-    ax_rate, ax_state = fig.add_subplot(top[0]), fig.add_subplot(g[0, 2])
-    ax_z = fig.add_subplot(top[1], sharex=ax_rate)
-    views = [(fig.add_subplot(g[1, 0]), 0, 1, "Top view x-y (m)"),
-             (fig.add_subplot(g[1, 1]), 1, 2, "Side view y-z (m)"),
-             (fig.add_subplot(g[1, 2]), 0, 2, "Side view x-z (m)")]
+    # Rows: rate chart, height chart (same size, same time axis), then the three maps.
+    g = fig.add_gridspec(3, 3, height_ratios=[1, 1, 1.6])
+    ax_rate, ax_state = fig.add_subplot(g[0, :2]), fig.add_subplot(g[0:2, 2])
+    ax_z = fig.add_subplot(g[1, :2], sharex=ax_rate)
+    views = [(fig.add_subplot(g[2, 0]), 0, 1, "Top view x-y (m)"),
+             (fig.add_subplot(g[2, 1]), 1, 2, "Side view y-z (m)"),
+             (fig.add_subplot(g[2, 2]), 0, 2, "Side view x-z (m)")]
     for ax in [ax_rate, ax_z] + [v[0] for v in views]:
         ax.grid(True, color=GRID, lw=0.8)
         ax.set_axisbelow(True)
@@ -161,10 +163,17 @@ def build_window(plt, args):
     ax_rate.set_xlim(-HISTORY, 0)
     ax_rate.tick_params(labelbottom=False)
     (rate_line,) = ax_rate.plot([], [], color=BLUE, lw=2)
-    ax_z.set_title("Height z of the body (m), same time axis; colour as in the maps", pad=4)
+    ax_z.set_title(f"Height z of the body (m), last {HISTORY:.0f} s; colour as in the maps")
     ax_z.set_xlabel("time (s, 0 = now)")
     ax_z.set_ylim(0, 2)
     z_dots = ax_z.scatter([], [], s=6, lw=0)
+    # Mouse cursor: a vertical line on both time charts and the values in their lower left corner.
+    hover = {"t": None, "lines": [], "texts": []}
+    for ax in (ax_rate, ax_z):
+        hover["lines"].append(ax.axvline(0, color=INK, lw=1, visible=False))
+        hover["texts"].append(ax.text(0.01, 0.05, "", transform=ax.transAxes, fontsize=10, family="monospace",
+                                      va="bottom", ha="left", visible=False,
+                                      bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#bbbbbb", alpha=0.9)))
     ax_state.axis("off")
     state = ax_state.text(0.0, 1.0, "", va="top", ha="left", fontsize=12, family="monospace",
                           transform=ax_state.transAxes)
@@ -188,15 +197,40 @@ def build_window(plt, args):
     artists[0][0].legend(handles=handles, loc="upper left", fontsize=9, frameon=True, framealpha=0.85,
                          title="Frames received (last 0.25 s)", title_fontsize=9, alignment="left")
     fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Clear button or key c = "
-             "remove old data, key s = save picture. Close the window to stop.", fontsize=10, color=INK2)
+             "remove old data, key s = save picture. Mouse over a time chart = values at that time. Close the window to stop.", fontsize=10, color=INK2)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     box = ax_state.get_position()
     ax_clear = fig.add_axes((box.x0, box.y0, 0.1, 0.05))
-    return fig, (rate_line, z_dots), state, artists, ax_clear
+    return fig, (rate_line, z_dots, hover), state, artists, ax_clear
+
+
+def draw_hover(survey, now, hover):
+    """Show the vertical lines and the values at the mouse time, or hide them."""
+    t = hover["t"]
+    for a in hover["lines"] + hover["texts"]:
+        a.set_visible(t is not None)
+    if t is None:
+        return
+    for line in hover["lines"]:
+        line.set_xdata([t, t])
+    rate = "no data"
+    if survey.rate_t:
+        rt = np.array(survey.rate_t) - now
+        k = int(np.abs(rt - t).argmin())
+        if abs(rt[k] - t) < 0.3:
+            rate = f"{survey.rate_hz[k]:.1f} Hz"
+    z = "no frame"
+    if survey.height:
+        ht = np.array([r for r, _, _ in survey.height]) - now
+        k = int(np.abs(ht - t).argmin())
+        if abs(ht[k] - t) < 0.02:
+            z = f"{survey.height[k][1]:.2f} m"
+    hover["texts"][0].set_text(f"t {t:6.2f} s   rate {rate}")
+    hover["texts"][1].set_text(f"t {t:6.2f} s   z {z}")
 
 
 def draw(survey, now, hz, lines, state, artists, fps):
-    rate_line, z_dots = lines
+    rate_line, z_dots, hover = lines
     t = np.array(survey.rate_t) - now
     rate_line.set_data(t, np.array(survey.rate_hz))
     if survey.height:
@@ -207,6 +241,7 @@ def draw(survey, now, hz, lines, state, artists, fps):
         z_dots.axes.set_ylim(min(0.0, tz[:, 1].min() - 0.1), top)
     else:
         z_dots.set_offsets(np.zeros((0, 2)))
+    draw_hover(survey, now, hover)
     since = now - survey.last[1] if survey.last is not None else None
     if survey.last is None:
         status = "WAITING: no frame yet"
@@ -287,6 +322,15 @@ def main():
         print("cleared old data")
 
     clear_button.on_clicked(clear)
+    hover = lines[2]
+    time_axes = {line.axes for line in hover["lines"]}
+
+    def on_move(event):
+        hover["t"] = event.xdata if event.inaxes in time_axes else None
+        draw_hover(survey, time.monotonic(), hover)
+        fig.canvas.draw_idle()
+
+    fig.canvas.mpl_connect("motion_notify_event", on_move)
 
     def on_key(event):
         if event.key == "c":
