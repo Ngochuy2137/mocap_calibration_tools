@@ -105,7 +105,7 @@ conda env create -f environment.yml
 
 If conda is not loaded in your shell (`conda: command not found`), call the Python of the
 environment directly, for example `~/miniforge3/envs/mocap_calibration_tools/bin/python`
-for a Miniforge install in the home folder. The commands below use `python3` for short.
+for a Miniforge install in the home folder.
 
 ## 3. mocap_rate_tracking (web page)
 
