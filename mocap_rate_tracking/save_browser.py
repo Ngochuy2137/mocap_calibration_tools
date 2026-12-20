@@ -53,7 +53,48 @@ def saved_time(folder):
         return datetime.datetime.fromtimestamp(folder.stat().st_mtime).isoformat(timespec="seconds")
 
 
-def open_browser(saves_dir, master, font_size=14):
+def tk_size_for_pixels(root, line_px):
+    """Tk font size whose line height is closest to line_px screen pixels.
+
+    Tk and matplotlib turn points into pixels in different ways (Tk follows the desktop
+    scale, for example Xft.dpi 192), so the size is found by measuring.
+    """
+    import tkinter.font as tkfont
+    probe = tkfont.nametofont("TkDefaultFont", root=root).copy()
+    best = 10
+    for size in range(5, 60):
+        probe.configure(size=size)
+        if abs(probe.metrics("linespace") - line_px) < abs(_line(probe, best) - line_px):
+            best = size
+    return best
+
+
+def _line(font, size):
+    font.configure(size=size)
+    return font.metrics("linespace")
+
+
+def set_tk_font_size(root, size):
+    """Set the size (Tk points) of the Tk standard fonts: this browser, dialogs, the matplotlib toolbar.
+
+    Tk needs the Xft build (conda-forge tk "xft_*") to scale fonts; the "noxft" build only has
+    fixed-size bitmap fonts.
+    """
+    import tkinter.font as tkfont
+    for name in ("TkDefaultFont", "TkTextFont", "TkFixedFont", "TkMenuFont", "TkHeadingFont",
+                 "TkCaptionFont", "TkSmallCaptionFont", "TkTooltipFont", "TkIconFont"):
+        try:
+            tkfont.nametofont(name, root=root).configure(size=size)
+        except tk_error():
+            pass
+
+
+def tk_error():
+    import tkinter
+    return tkinter.TclError
+
+
+def open_browser(saves_dir, master, font_size=20):
     """Open the browser as a Tk window on top of master (the tool window)."""
     import tkinter as tk
     from tkinter import messagebox, simpledialog
@@ -62,15 +103,16 @@ def open_browser(saves_dir, master, font_size=14):
     saves_dir.mkdir(parents=True, exist_ok=True)
     win = tk.Toplevel(master)
     win.title(f"Saved surveys: {saves_dir}")
-    win.geometry("2000x1250")
-    font = ("TkDefaultFont", font_size)
-    bold = ("TkDefaultFont", font_size, "bold")
-    win.option_add("*Font", font)   # buttons and dialogs of this window
+    import tkinter.font as tkfont
+    set_tk_font_size(master, font_size)
+    bold = tkfont.nametofont("TkDefaultFont", root=master).copy()
+    bold.configure(weight="bold")
+    win.geometry("2600x1600")
 
     left = tk.Frame(win)
     left.pack(side="left", fill="y", padx=8, pady=8)
     tk.Label(left, text="Saved surveys (newest first)", font=bold).pack(anchor="w")
-    listbox = tk.Listbox(left, width=52, height=24, exportselection=False, font=("TkFixedFont", font_size))
+    listbox = tk.Listbox(left, width=48, height=20, exportselection=False, font="TkFixedFont")
     listbox.pack(fill="y", expand=True)
     buttons = tk.Frame(left)
     buttons.pack(fill="x", pady=6)
@@ -108,10 +150,11 @@ def open_browser(saves_dir, master, font_size=14):
         png = folder / "window.png"
         if png.is_file():
             img = tk.PhotoImage(file=str(png))
-            factor = max(1, -(-img.width() // 1300))   # shrink to at most 1300 px wide
+            factor = max(1, -(-img.width() // 1700))   # shrink to at most 1700 px wide
             img = img.subsample(factor, factor)
             picture.configure(image=img)
             picture.image = img   # keep a reference, or Tk drops the picture
+    title.bold_font = bold   # keep a reference to the copied font
 
     def rename():
         folder = selected()

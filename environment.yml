@@ -6,3 +6,7 @@ dependencies:
   - python=3.11
   - numpy
   - matplotlib
+  # Tk with Xft: needed for scalable, smooth text in the "Browse saves" window. The default
+  # "noxft" build has only small fixed-size bitmap fonts. On an existing environment:
+  #   conda install -n mocap_calibration_tools -c conda-forge "tk=8.6.13=xft_*"
+  - tk=*=xft_*
