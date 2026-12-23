@@ -172,7 +172,14 @@ and Clear), then the scoring zone that the numbers count in.
   position seen before a gap; a bigger cross is a longer gap. The black dot in a small
   ring is the body now; it is drawn on top, so old points never hide it (also on the
   scoring-zone map). The blue dashed lines are the scoring zone: the four-sided area on
-  the top view, its extent and the z limits on the side views. The legend line under the maps names all marks.
+  the top view, its extent and the z limits on the side views. The legend line under the maps names all marks. Gray points (on the maps and the
+  height chart) are frames outside the scoring zone; the ring is gray when the body is
+  outside it, and "Last position" then ends with "· outside the zone".
+  **Pause map points** (right of the legend) stops adding new points to the maps: they keep
+  the points from before the pause, and the ring still shows the body now. Press **Resume
+  map points** to add points again; frames from the paused time stay off the maps. This
+  changes only the maps on this computer; the survey numbers and saved data still count
+  every frame.
   When the mouse is on a time chart, each map shows the frame at that time as a purple
   dot and writes its time and two coordinates at the bottom left ("no frame" if none).
   The **Axes** button of a map sets its axis ranges in metres (from, to; an empty box is

@@ -1,6 +1,7 @@
 /* mocap_rate_tracking web page. Light theme, system font, one accent colour. */
 :root {
   --pick: #8e3fd6;
+  --outside: #b4b8be;
   --bg: #f4f5f7;
   --card: #ffffff;
   --ink: #191919;
@@ -122,6 +123,10 @@ canvas.map { height: 260px; }
 /* the map legend: one line under the maps */
 .legend-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding-top: 12px; padding-bottom: 12px; }
 .legend-title { font-weight: 650; }
+.legend-head { display: flex; align-items: center; gap: 4px 12px; width: 100%; flex-wrap: wrap; }
+.legend-head .legend-title, .legend-head .btn { white-space: nowrap; }
+.legend-head .btn { margin-left: auto; }
+.note-inline { color: var(--ink2); font-size: 0.9rem; flex: 1 1 260px; }
 .legend.row-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .sym.zline::before { content: ""; display: inline-block; width: 16px; border-top: 2px dashed var(--accent); vertical-align: middle; }
 .btn.grow { flex: 1; }

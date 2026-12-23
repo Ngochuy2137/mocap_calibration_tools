@@ -6,7 +6,8 @@
 const COLORS = {ink: "#191919", ink2: "#5c5c5c", grid: "#e9ebee", axis: "#b9bdc3",
                 good: "#0aac23", low: "#fbb315", bad: "#dc3c3d", blue: "#1f6fd1",
                 pick: "#8e3fd6"};
-const POINT_COLORS = [COLORS.good, COLORS.low, COLORS.bad];
+// point colours by index: 0 good, 1 low, 2 bad, 3 outside the scoring zone (gray)
+const POINT_COLORS = [COLORS.good, COLORS.low, COLORS.bad, "#b4b8be"];
 
 function niceStep(span, target) {
   const raw = span / Math.max(1, target);
@@ -60,7 +61,7 @@ class Chart {
   }
 
   // data: {lines: [{pts: [[x, y]], color, width}], dots: [[x, y, color]], points: [[x, y, colourIndex]],
-  //        crosses: [[x, y, size]], ring: [x, y], pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
+  //        crosses: [[x, y, size]], ring: [x, y], ringColor, pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
   set(data) { this.data = data; }
 
   ranges(w, h) {
@@ -215,7 +216,7 @@ class Chart {
       g.drawImage(lay, 0, 0);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
     } else {
-      for (const ci of [0, 1, 2]) {   // good first, bad last (on top)
+      for (const ci of [3, 0, 1, 2]) {   // outside the zone first, then good; bad last (on top)
         g.fillStyle = POINT_COLORS[ci];
         for (const q of pts) if (q[2] === ci) g.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
       }
@@ -262,9 +263,9 @@ class Chart {
       const cx = X(d.ring[0]), cy = Y(d.ring[1]);
       g.fillStyle = "#fff";
       g.beginPath(); g.arc(cx, cy, 10.5, 0, 2 * Math.PI); g.fill();
-      g.strokeStyle = COLORS.ink; g.lineWidth = 2;
+      g.strokeStyle = d.ringColor || COLORS.ink; g.lineWidth = 2;
       g.beginPath(); g.arc(cx, cy, 8, 0, 2 * Math.PI); g.stroke();
-      g.fillStyle = COLORS.ink;
+      g.fillStyle = d.ringColor || COLORS.ink;
       g.beginPath(); g.arc(cx, cy, 3.5, 0, 2 * Math.PI); g.fill();
     }
     if (d.pick) {   // the frame at the time under the mouse (time charts): a purple dot, on top

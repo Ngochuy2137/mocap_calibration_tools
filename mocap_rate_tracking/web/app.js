@@ -75,14 +75,52 @@ function newMapStore() {
   for (const [k] of MAPS) st[k] = {pts: [], cr: [], b: [Infinity, -Infinity, Infinity, -Infinity]};
   return st;
 }
-function addToMaps(st, log, gaps) {
+// Same test as in_zone in core.py: inside the four-sided area and the z range (no zone: everywhere).
+function inZone(zone, x, y, z) {
+  if (!zone) return true;
+  const [lo, hi] = zone.z || [null, null];
+  if ((lo !== null && z < lo) || (hi !== null && z > hi)) return false;
+  const q = zone.quad;
+  if (!q) return true;
+  let inside = false;   // ray casting: count the edges crossed by a ray from the point to +x
+  for (let a = 0, c = q.length - 1; a < q.length; c = a++) {
+    const [x1, y1] = q[a], [x2, y2] = q[c];
+    if ((y1 > y) !== (y2 > y) && x < x1 + (y - y1) * (x2 - x1) / (y2 - y1)) inside = !inside;
+  }
+  return inside;
+}
+// Colour index of a frame [t, x, y, z, colour]: gray (3) outside the scoring zone.
+const colourOf = (q) => (inZone(ZONE, q[1], q[2], q[3]) ? q[4] : 3);
+
+// "Pause map points": frames inside a paused time span are not added to the maps.
+// mapPauses holds [from, to] spans (to = null while paused). Only this browser is affected.
+const MP = {pauses: []};
+const mapPaused = () => MP.pauses.length > 0 && MP.pauses[MP.pauses.length - 1][1] === null;
+const inPause = (t) => MP.pauses.some(([a, b]) => t >= a && (b === null || t <= b));
+$("btn-mappause").onclick = () => {
+  if (mapPaused()) MP.pauses[MP.pauses.length - 1][1] = serverNow();
+  else MP.pauses.push([serverNow(), null]);
+  showMapPause();
+};
+function showMapPause() {
+  const p = mapPaused();
+  $("btn-mappause").textContent = p ? "Resume map points" : "Pause map points";
+  $("btn-mappause").classList.toggle("primary", p);
+  $("mappause-note").hidden = !p;
+}
+
+function addToMaps(st, log, gaps, skipPaused) {
+  if (skipPaused) {
+    log = log.filter((q) => !inPause(q[0]));
+    gaps = gaps.filter((q) => !inPause(q[0]));
+  }
   for (const [k, i, j] of MAPS) {
     const m = st[k], b = m.b;
     const grow = (x, y) => {
       if (x < b[0]) b[0] = x; if (x > b[1]) b[1] = x;
       if (y < b[2]) b[2] = y; if (y > b[3]) b[3] = y;
     };
-    for (const q of log) { m.pts.push([q[i], q[j], q[4]]); grow(q[i], q[j]); }
+    for (const q of log) { m.pts.push([q[i], q[j], colourOf(q)]); grow(q[i], q[j]); }
     for (const q of gaps) { m.cr.push([q[i], q[j], q[4]]); grow(q[i], q[j]); }
   }
 }
@@ -103,8 +141,9 @@ async function connect() {
   Object.assign(L, {epoch: s.epoch, cursor: s.cursor, log: s.log, gaps: s.gaps, rate: s.rate, stats: s.stats,
                     fps: s.fps, history: s.history, keep: s.keep, msgNow: s.now, msgLocal: performance.now()});
   if (newSurvey) resumeFollow();   // a new survey (after Clear) starts with the auto-scroll on
+  if (newSurvey) MP.pauses = mapPaused() ? [[-Infinity, null]] : [];   // still paused after Clear
   LM = newMapStore();
-  addToMaps(LM, s.log, s.gaps);
+  addToMaps(LM, s.log, s.gaps, true);
   $("source").textContent = `${s.body} @ ${s.server}`;
   live.rate.o.yRange = [0, s.fps * 1.25];
   const [li, gi, rt] = L.cursor;
@@ -115,7 +154,7 @@ async function connect() {
     for (const p of m.log) L.log.push(p);
     for (const p of m.gaps) L.gaps.push(p);
     for (const p of m.rate) L.rate.push(p);
-    addToMaps(LM, m.log, m.gaps);
+    addToMaps(LM, m.log, m.gaps, true);
     L.stats = m.stats; L.msgNow = m.now; L.msgLocal = performance.now();
     if (L.rate.length && L.rate[0][0] < m.now - L.keep - 60) L.rate = L.rate.filter((p) => p[0] >= m.now - L.keep);
   };
@@ -139,7 +178,8 @@ function updateStats() {
   $("s-lost").innerHTML = `${s.lost_percent.toFixed(1)}% <small>(${s.lost})</small>`;
   $("s-frames").textContent = s.frames;
   $("s-gaps").textContent = s.gaps;
-  $("s-pos").textContent = s.last ? `x ${num(s.last[0], 2)}   y ${num(s.last[1], 2)}   z ${num(s.last[2], 2)}` : "–";
+  $("s-pos").textContent = s.last ? `x ${num(s.last[0], 2)}   y ${num(s.last[1], 2)}   z ${num(s.last[2], 2)}`
+    + (ZONE && !inZone(ZONE, ...s.last) ? "   · outside the zone" : "") : "–";
 }
 
 function timeReadouts(t, rate, zpts) {
@@ -163,7 +203,7 @@ function drawLive() {
   }
   for (let i = firstAtOrAfter(L.log, a0); i < L.log.length && L.log[i][0] <= a1; i++) {
     const p = L.log[i];
-    zpts.push([p[0] - ref, p[3], p[4]]);
+    zpts.push([p[0] - ref, p[3], colourOf(p)]);
   }
   const [rr, zr] = timeReadouts(L.hover, rate, zpts);
   live.rate.set({dots: rateDots(rate), hline: {y: L.fps, label: `expected ${L.fps} Hz`}, readout: rr});
@@ -205,6 +245,7 @@ function drawMaps(charts, st, last, hover) {
       readout = `t ${num(hover.t, 2)} s   ` + (r ? `${AXIS_NAME[i]} ${num(r[i], 2)}  ${AXIS_NAME[j]} ${num(r[j], 2)} m` : "no frame");
     }
     charts[k].set({points: st[k].pts, crosses: st[k].cr, bounds: b, ring: last ? [last[i], last[j]] : null, poly, rect,
+                   ringColor: last && !inZone(ZONE, last[1], last[2], last[3]) ? POINT_COLORS[3] : null,
                    pick, readout, showReadout: !!hover});
     charts[k].draw();
   }
@@ -279,6 +320,8 @@ function showZone(z) {   // the zone saved on the server (from the stats); the e
   const key = JSON.stringify(z || null);
   if (key === zoneShown) return;
   zoneShown = key; ZONE = z || null; D.dirty = true;
+  LM = newMapStore(); addToMaps(LM, L.log, L.gaps, true);   // colour the points again (gray outside)
+  if (D.data) { D.maps = newMapStore(); addToMaps(D.maps, D.data.log, D.data.gaps); }
   $("s-where").textContent = "· " + (ZONE ? "in the scoring zone" : "whole space");
   if (!zUnsaved) {
     ZQ = ZONE && ZONE.quad ? ZONE.quad.map((p) => p.slice()) : null;
@@ -339,7 +382,8 @@ function drawZoneMap() {
   for (const p of q || []) { b[0] = Math.min(b[0], p[0]); b[1] = Math.max(b[1], p[0]); b[2] = Math.min(b[2], p[1]); b[3] = Math.max(b[3], p[1]); }
   const center = q ? [q.reduce((a, p) => a + p[0], 0) / 4, q.reduce((a, p) => a + p[1], 0) / 4] : null;
   const last = L.log.length ? L.log[L.log.length - 1] : null;
-  zmap.set({points: LM.xy.pts, bounds: b, poly: q, handles: q, center, ring: last ? [last[1], last[2]] : null});
+  zmap.set({points: LM.xy.pts, bounds: b, poly: q, handles: q, center, ring: last ? [last[1], last[2]] : null,
+            ringColor: last && !inZone(ZONE, last[1], last[2], last[3]) ? POINT_COLORS[3] : null});
   zmap.draw();
 }
 
@@ -460,7 +504,7 @@ function drawDetail() {
   const t0 = d.t0, end = d.log.length ? d.log[d.log.length - 1][0] - t0 : 1;
   detail.rate.o.xRange = detail.z.o.xRange = [0, Math.max(end, 0.5)];
   const rate = d.rate.map((p) => [p[0] - t0, p[1]]);
-  const zpts = d.log.map((p) => [p[0] - t0, p[3], p[4]]);
+  const zpts = d.log.map((p) => [p[0] - t0, p[3], colourOf(p)]);
   const [rr, zr] = timeReadouts(D.hover, rate, zpts);
   detail.rate.set({dots: rateDots(rate), hline: {y: d.fps, label: `expected ${d.fps} Hz`}, readout: rr});
   detail.z.set({points: zpts, readout: zr});
