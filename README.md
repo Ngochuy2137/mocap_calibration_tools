@@ -163,24 +163,22 @@ it only from the mocap network, for example
 - **Drag a time chart left or right** to look at older data (up to 1 hour back). This
   stops the auto-scroll; the times are then counted from the moment it stopped. Press
   **Resume auto-scroll** (above the rate chart) to follow the newest data again.
-- **Three small maps** (top view x-y, side views y-z and x-z, 1:1 scale): where the body
-  went since the last clear, with the same colours. A red cross is the last position seen
-  before a gap; a bigger cross is a longer gap. The black ring is the body now.
-  The blue dashed lines are the scoring zone (below): the four-sided area on the top view,
-  its extent and the z limits on the side views.
-- **Scoring zone** (right side): a four-sided area on the floor, and if set a z range. Lost
-  frames, frames and gaps ("Since the last clear", and the saved surveys) count only the
-  frames inside it; a gap counts when the frame before or after it is inside. Drag the
-  corners 1-4 on its top-view map (+ is the centre), or type the corners and z in the table,
-  then press **Save zone**; **Whole space** removes the zone. The zone is saved on the tool computer in
-  `recordings/score_zone.json`. The list of saved surveys still shows the numbers of the
-  whole space.
+The Live page has two columns. Left: what happens over time (rate, height), then where the
+body went (three maps) with one legend line under them. Right: the survey (numbers, then Save
+and Clear), then the scoring zone that the numbers count in.
+
+- **Three small maps** (top view x-y, side views y-z and x-z, 1:1 scale; each axis is named):
+  where the body went since the last clear, with the same colours. A red cross is the last
+  position seen before a gap; a bigger cross is a longer gap. The black dot in a small
+  ring is the body now; it is drawn on top, so old points never hide it (also on the
+  scoring-zone map). The blue dashed lines are the scoring zone: the four-sided area on the top view, its
+  extent and the z limits on the side views. The legend line under the maps names all marks.
   The **Axes** button of a map sets its axis ranges in metres (from, to; an empty box is
   automatic, **Automatic** clears all four). A map with set ranges shows exactly that range,
   not at 1:1 scale. The ranges are saved on the tool computer in `recordings/map_ranges.json` and are
   used on the Live and Saved pages of every computer, also after a restart.
-- **Right side:** rate, lost frames, frames, gaps and last position since the last clear;
-  the buttons:
+- **Survey since the last clear** (right, top): rate, lost frames, frames, gaps and last
+  position ("· in the scoring zone" when a zone is set), and the buttons:
   - **Save data** (key `s`): saves the frames since the last clear. Type a name first if
     you want one (letters, digits, `.`, `_`, `-`); without a name the folder is
     `<date>_<time>`.

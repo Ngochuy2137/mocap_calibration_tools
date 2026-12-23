@@ -68,7 +68,7 @@ header .spacer { flex: 1; }
 main { padding: 20px 24px; }
 .page { display: none; }
 .page.active { display: grid; gap: 20px; }
-#live.active { grid-template-columns: minmax(0, 1fr) 340px; }
+#live.active { grid-template-columns: minmax(0, 1fr) 480px; }
 #saved.active { grid-template-columns: 380px minmax(0, 1fr); }
 .column { display: grid; gap: 20px; align-content: start; min-width: 0; }
 .card {
@@ -101,7 +101,7 @@ canvas.pan.dragging { cursor: grabbing; }
 .pop-row span { width: 24px; font-weight: 600; }
 .pop-row input { width: 90px; font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; }
 .pop .note { margin: 8px 0 10px; }
-canvas.zmap { height: 300px; margin-bottom: 8px; }
+canvas.map.zmap { height: 400px; margin-bottom: 8px; }
 table.zone { border-collapse: collapse; }
 table.zone th, table.zone td { padding: 3px 6px; text-align: left; font-weight: 600; }
 table.zone input { width: 100px; font: inherit; font-weight: 400; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; }
@@ -118,10 +118,17 @@ canvas.map { height: 260px; }
 .stat.wide { grid-column: 1 / -1; }
 .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .legend li { display: flex; align-items: center; gap: 10px; }
+/* the map legend: one line under the maps */
+.legend-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding-top: 12px; padding-bottom: 12px; }
+.legend-title { font-weight: 650; }
+.legend.row-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.sym.zline::before { content: ""; display: inline-block; width: 16px; border-top: 2px dashed var(--accent); vertical-align: middle; }
+.btn.grow { flex: 1; }
 .sym { width: 16px; text-align: center; flex: none; }
 .sym.dot::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .sym.cross { color: var(--bad); font-weight: 700; }
-.sym.ring::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); }
+.sym.ring::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink);
+  background: radial-gradient(circle, var(--ink) 0 2.5px, #fff 3px); }
 .note { color: var(--ink2); font-size: 0.9rem; margin: 10px 0 0; }
 /* Computers other than the one that runs the tool only view: hide the buttons that change data. */
 .view-only-label, .view-only-note { display: none; }

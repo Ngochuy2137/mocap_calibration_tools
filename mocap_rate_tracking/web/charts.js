@@ -237,11 +237,15 @@ class Chart {
       g.strokeStyle = COLORS.blue; g.lineWidth = 2;
       g.beginPath(); g.moveTo(cx - 7, cy); g.lineTo(cx + 7, cy); g.moveTo(cx, cy - 7); g.lineTo(cx, cy + 7); g.stroke();
     }
-    if (d.ring) {
-      g.strokeStyle = "#fff"; g.lineWidth = 5;
-      g.beginPath(); g.arc(X(d.ring[0]), Y(d.ring[1]), 8, 0, 2 * Math.PI); g.stroke();
-      g.strokeStyle = COLORS.ink; g.lineWidth = 2.5;
-      g.beginPath(); g.arc(X(d.ring[0]), Y(d.ring[1]), 8, 0, 2 * Math.PI); g.stroke();
+    if (d.ring) {   // the body now: a dot in a small ring, drawn last over a white disc,
+                    // so old points never cover it
+      const cx = X(d.ring[0]), cy = Y(d.ring[1]);
+      g.fillStyle = "#fff";
+      g.beginPath(); g.arc(cx, cy, 10.5, 0, 2 * Math.PI); g.fill();
+      g.strokeStyle = COLORS.ink; g.lineWidth = 2;
+      g.beginPath(); g.arc(cx, cy, 8, 0, 2 * Math.PI); g.stroke();
+      g.fillStyle = COLORS.ink;
+      g.beginPath(); g.arc(cx, cy, 3.5, 0, 2 * Math.PI); g.fill();
     }
     if (this.cursor !== null && this.cursor >= x0 && this.cursor <= x1) {
       g.strokeStyle = COLORS.ink; g.lineWidth = 1;

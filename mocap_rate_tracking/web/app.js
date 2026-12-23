@@ -317,12 +317,13 @@ window.addEventListener("mouseup", () => {
   zDrag = -1; zmap.o.frozen = null; zc.style.cursor = ""; zDirty = true;
 });
 function drawZoneMap() {
-  if (!zDirty && frame % 30) return;   // redraw on a change, else twice per second (new frames)
+  if (!zDirty && frame % 6) return;   // redraw on a change, else 10 times per second (new frames)
   zDirty = false;
   const q = ZQ, b = LM.xy.b.slice();
   for (const p of q || []) { b[0] = Math.min(b[0], p[0]); b[1] = Math.max(b[1], p[0]); b[2] = Math.min(b[2], p[1]); b[3] = Math.max(b[3], p[1]); }
   const center = q ? [q.reduce((a, p) => a + p[0], 0) / 4, q.reduce((a, p) => a + p[1], 0) / 4] : null;
-  zmap.set({points: LM.xy.pts, bounds: b, poly: q, handles: q, center});
+  const last = L.log.length ? L.log[L.log.length - 1] : null;
+  zmap.set({points: LM.xy.pts, bounds: b, poly: q, handles: q, center, ring: last ? [last[1], last[2]] : null});
   zmap.draw();
 }
 
