@@ -8,6 +8,8 @@ const COLORS = {ink: "#191919", ink2: "#5c5c5c", grid: "#e9ebee", axis: "#b9bdc3
                 pick: "#8e3fd6"};
 // point colours by index: 0 good, 1 low, 2 bad, 3 outside the scoring zone (gray)
 const POINT_COLORS = [COLORS.good, COLORS.low, COLORS.bad, "#b4b8be"];
+// points added while the maps were paused: faded gray, drawn below all other points
+const PAUSED_COLOR = "rgba(150, 155, 162, 0.18)";
 
 function niceStep(span, target) {
   const raw = span / Math.max(1, target);
@@ -61,7 +63,7 @@ class Chart {
   }
 
   // data: {lines: [{pts: [[x, y]], color, width}], dots: [[x, y, color]], points: [[x, y, colourIndex]],
-  //        crosses: [[x, y, size]], ring: [x, y], ringColor, pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
+  //        crosses: [[x, y, size]], underPoints: [[x, y]], ring: [x, y], ringColor, pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
   set(data) { this.data = data; }
 
   ranges(w, h) {
@@ -192,30 +194,36 @@ class Chart {
       g.beginPath(); g.arc(X(q[0]), Y(q[1]), 2.5, 0, 2 * Math.PI); g.fill();
     }
     const r = this.o.pointSize || 2.2;
-    const pts = d.points || [];
+    const pts = d.points || [], under = d.underPoints || [];
     if (this.o.cachePoints) {
-      // Points are kept on a second canvas; only new points are drawn, unless the axes,
-      // the size or the point list changed. The caller appends to the same array.
+      // Points are kept on second canvases, one per list: "under" (points added while the maps
+      // were paused, faded gray) below "main". Only new points are drawn, unless the axes, the
+      // size or the list changed. The caller appends to the same arrays.
       const key = [c.width, c.height, x0, x1, y0, y1].join(",");
-      if (!this.layer) this.layer = document.createElement("canvas");
-      const lay = this.layer;
-      if (this.layerKey !== key || this.layerPts !== pts || this.layerDrawn > pts.length) {
-        lay.width = c.width; lay.height = c.height;
-        this.layerKey = key; this.layerPts = pts; this.layerDrawn = 0;
-      }
-      const lg = lay.getContext("2d");
-      lg.setTransform(dpr, 0, 0, dpr, 0, 0);
-      let ci = -1;
-      for (let k = this.layerDrawn; k < pts.length; k++) {
-        const q = pts[k];
-        if (q[2] !== ci) { ci = q[2]; lg.fillStyle = POINT_COLORS[ci]; }
-        lg.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
-      }
-      this.layerDrawn = pts.length;
+      this.layers = this.layers || {};
       g.setTransform(1, 0, 0, 1, 0, 0);
-      g.drawImage(lay, 0, 0);
+      for (const [name, list, style] of [["under", under, PAUSED_COLOR], ["main", pts, null]]) {
+        const ly = this.layers[name] || (this.layers[name] = {cv: document.createElement("canvas")});
+        if (ly.key !== key || ly.pts !== list || ly.drawn > list.length) {
+          ly.cv.width = c.width; ly.cv.height = c.height;
+          ly.key = key; ly.pts = list; ly.drawn = 0;
+        }
+        const lg = ly.cv.getContext("2d");
+        lg.setTransform(dpr, 0, 0, dpr, 0, 0);
+        let ci = -1;
+        if (style) lg.fillStyle = style;
+        for (let k = ly.drawn; k < list.length; k++) {
+          const q = list[k];
+          if (!style && q[2] !== ci) { ci = q[2]; lg.fillStyle = POINT_COLORS[ci]; }
+          lg.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
+        }
+        ly.drawn = list.length;
+        if (list.length) g.drawImage(ly.cv, 0, 0);
+      }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
     } else {
+      g.fillStyle = PAUSED_COLOR;
+      for (const q of under) g.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
       for (const ci of [3, 0, 1, 2]) {   // outside the zone first, then good; bad last (on top)
         g.fillStyle = POINT_COLORS[ci];
         for (const q of pts) if (q[2] === ci) g.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);

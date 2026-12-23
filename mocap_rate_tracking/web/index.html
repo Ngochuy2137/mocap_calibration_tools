@@ -49,7 +49,7 @@
       <div class="card legend-card">
         <div class="legend-head">
           <span class="legend-title">Map points: frames received in the last 0.25 s</span>
-          <span class="note-inline" id="mappause-note" hidden>Paused: the maps keep the points from before the pause; the ring still follows the body.</span>
+          <span class="note-inline" id="mappause-note" hidden>Paused: new points are faded gray, below the points from before the pause.</span>
           <button class="btn small" id="btn-mappause" title="Stop or restart adding new points to the maps (only on this computer)">Pause map points</button>
         </div>
         <ul class="legend row-legend">
@@ -57,6 +57,7 @@
           <li><span class="sym dot" style="--c: var(--low)"></span>60–95%</li>
           <li><span class="sym dot" style="--c: var(--bad)"></span>under 60%</li>
           <li><span class="sym dot" style="--c: var(--outside)"></span>outside the scoring zone</li>
+          <li><span class="sym dot" style="--c: var(--paused)"></span>added while paused</li>
           <li><span class="sym cross">✕</span>last point before a gap</li>
           <li><span class="sym ring"></span>body now</li>
           <li><span class="sym dot" style="--c: var(--pick)"></span>time under the mouse</li>
@@ -100,8 +101,8 @@
           <span class="zstate" id="z-state"></span>
         </div>
         <p class="note">Lost frames, frames and gaps count only the frames inside the zone: the
-          four-sided area on the floor (drag its corners 1-4 on the map, or type them; + is its
-          centre) and, if set, between z from and to. A gap counts when the frame before or after
+          four-sided area on the floor (drag its corners 1-4 on the map, or type them; the red x and green y
+          arrows mark its centre) and, if set, between z from and to. A gap counts when the frame before or after
           it is inside. Saved on the tool computer; used for the live and saved surveys.</p>
       </div>
     </div>

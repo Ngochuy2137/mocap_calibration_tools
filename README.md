@@ -175,9 +175,10 @@ and Clear), then the scoring zone that the numbers count in.
   the top view, its extent and the z limits on the side views. The legend line under the maps names all marks. Gray points (on the maps and the
   height chart) are frames outside the scoring zone; the ring is gray when the body is
   outside it, and "Last position" then ends with "· outside the zone".
-  **Pause map points** (right of the legend) stops adding new points to the maps: they keep
-  the points from before the pause, and the ring still shows the body now. Press **Resume
-  map points** to add points again; frames from the paused time stay off the maps. This
+  **Pause map points** (right of the legend): new points are then drawn faded gray and below
+  the points from before the pause, so they never cover them; the ring still shows the body
+  now. Press **Resume map points** to draw points normally again; the points from the paused
+  time stay faded (gaps from that time get no cross). This
   changes only the maps on this computer; the survey numbers and saved data still count
   every frame.
   When the mouse is on a time chart, each map shows the frame at that time as a purple

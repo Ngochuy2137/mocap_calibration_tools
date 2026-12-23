@@ -2,6 +2,7 @@
 :root {
   --pick: #8e3fd6;
   --outside: #b4b8be;
+  --paused: rgba(150, 155, 162, 0.35);
   --bg: #f4f5f7;
   --card: #ffffff;
   --ink: #191919;

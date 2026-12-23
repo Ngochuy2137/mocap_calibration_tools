@@ -72,7 +72,7 @@ $("btn-follow").onclick = resumeFollow;
 const MAPS = [["xy", 1, 2], ["yz", 2, 3], ["xz", 1, 3]];
 function newMapStore() {
   const st = {};
-  for (const [k] of MAPS) st[k] = {pts: [], cr: [], b: [Infinity, -Infinity, Infinity, -Infinity]};
+  for (const [k] of MAPS) st[k] = {pts: [], up: [], cr: [], b: [Infinity, -Infinity, Infinity, -Infinity]};
   return st;
 }
 // Same test as in_zone in core.py: inside the four-sided area and the z range (no zone: everywhere).
@@ -92,7 +92,7 @@ function inZone(zone, x, y, z) {
 // Colour index of a frame [t, x, y, z, colour]: gray (3) outside the scoring zone.
 const colourOf = (q) => (inZone(ZONE, q[1], q[2], q[3]) ? q[4] : 3);
 
-// "Pause map points": frames inside a paused time span are not added to the maps.
+// "Pause map points": frames inside a paused time span are drawn faded gray, below the others.
 // mapPauses holds [from, to] spans (to = null while paused). Only this browser is affected.
 const MP = {pauses: []};
 const mapPaused = () => MP.pauses.length > 0 && MP.pauses[MP.pauses.length - 1][1] === null;
@@ -109,8 +109,11 @@ function showMapPause() {
   $("mappause-note").hidden = !p;
 }
 
-function addToMaps(st, log, gaps, skipPaused) {
-  if (skipPaused) {
+// pauses: frames from a paused time go to the faded "up" list (below), and their gaps are left out.
+function addToMaps(st, log, gaps, pauses) {
+  let held = [];
+  if (pauses) {
+    held = log.filter((q) => inPause(q[0]));
     log = log.filter((q) => !inPause(q[0]));
     gaps = gaps.filter((q) => !inPause(q[0]));
   }
@@ -121,6 +124,7 @@ function addToMaps(st, log, gaps, skipPaused) {
       if (y < b[2]) b[2] = y; if (y > b[3]) b[3] = y;
     };
     for (const q of log) { m.pts.push([q[i], q[j], colourOf(q)]); grow(q[i], q[j]); }
+    for (const q of held) { m.up.push([q[i], q[j]]); grow(q[i], q[j]); }
     for (const q of gaps) { m.cr.push([q[i], q[j], q[4]]); grow(q[i], q[j]); }
   }
 }
@@ -244,7 +248,7 @@ function drawMaps(charts, st, last, hover) {
       if (r) pick = [r[i], r[j]];
       readout = `t ${num(hover.t, 2)} s   ` + (r ? `${AXIS_NAME[i]} ${num(r[i], 2)}  ${AXIS_NAME[j]} ${num(r[j], 2)} m` : "no frame");
     }
-    charts[k].set({points: st[k].pts, crosses: st[k].cr, bounds: b, ring: last ? [last[i], last[j]] : null, poly, rect,
+    charts[k].set({points: st[k].pts, underPoints: st[k].up, crosses: st[k].cr, bounds: b, ring: last ? [last[i], last[j]] : null, poly, rect,
                    ringColor: last && !inZone(ZONE, last[1], last[2], last[3]) ? POINT_COLORS[3] : null,
                    pick, readout, showReadout: !!hover});
     charts[k].draw();
@@ -382,7 +386,7 @@ function drawZoneMap() {
   for (const p of q || []) { b[0] = Math.min(b[0], p[0]); b[1] = Math.max(b[1], p[0]); b[2] = Math.min(b[2], p[1]); b[3] = Math.max(b[3], p[1]); }
   const center = q ? [q.reduce((a, p) => a + p[0], 0) / 4, q.reduce((a, p) => a + p[1], 0) / 4] : null;
   const last = L.log.length ? L.log[L.log.length - 1] : null;
-  zmap.set({points: LM.xy.pts, bounds: b, poly: q, handles: q, center, ring: last ? [last[1], last[2]] : null,
+  zmap.set({points: LM.xy.pts, underPoints: LM.xy.up, bounds: b, poly: q, handles: q, center, ring: last ? [last[1], last[2]] : null,
             ringColor: last && !inZone(ZONE, last[1], last[2], last[3]) ? POINT_COLORS[3] : null});
   zmap.draw();
 }
