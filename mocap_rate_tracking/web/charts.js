@@ -232,10 +232,29 @@ class Chart {
         g.fillText(String(i + 1), X(q[0]), Y(q[1]) + 0.5);
       });
     }
-    if (d.center) {   // centre of the zone
-      const cx = X(d.center[0]), cy = Y(d.center[1]);
-      g.strokeStyle = COLORS.blue; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(cx - 7, cy); g.lineTo(cx + 7, cy); g.moveTo(cx, cy - 7); g.lineTo(cx, cy + 7); g.stroke();
+    if (d.center) {   // centre of the zone: a small x-y frame (x red, y green, as in RViz)
+      const cx = X(d.center[0]), cy = Y(d.center[1]), L = 30;
+      const arrow = (dx, dy, color, name) => {
+        const ex = cx + dx * L, ey = cy + dy * L;
+        for (const [w, c] of [[6, "#fff"], [3, color]]) {   // white edge first, so it shows on points
+          g.strokeStyle = c; g.fillStyle = c; g.lineWidth = w; g.lineCap = "round";
+          g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex - dx * 6, ey - dy * 6); g.stroke();
+          g.beginPath();   // arrow head
+          g.moveTo(ex + dx * (w - 3), ey + dy * (w - 3));
+          g.lineTo(ex - dx * 9 - dy * (5 + w / 3), ey - dy * 9 + dx * (5 + w / 3));
+          g.lineTo(ex - dx * 9 + dy * (5 + w / 3), ey - dy * 9 - dx * (5 + w / 3));
+          g.closePath(); if (c === "#fff") g.stroke(); g.fill();
+        }
+        g.font = `bold 13px ${font}`; g.textAlign = "center"; g.textBaseline = "middle";
+        g.lineWidth = 4; g.strokeStyle = "#fff"; g.fillStyle = color;
+        const lx = ex + dx * 10 + dy * 10, ly = ey + dy * 10 - dx * 10;
+        g.strokeText(name, lx, ly); g.fillText(name, lx, ly);
+      };
+      arrow(1, 0, "#c62828", "x");    // +x to the right
+      arrow(0, -1, "#1b7f2a", "y");   // +y up (screen y goes down)
+      g.lineCap = "butt";
+      g.fillStyle = COLORS.ink;
+      g.beginPath(); g.arc(cx, cy, 3, 0, 2 * Math.PI); g.fill();
     }
     if (d.ring) {   // the body now: a dot in a small ring, drawn last over a white disc,
                     // so old points never cover it

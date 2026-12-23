@@ -171,8 +171,8 @@ and Clear), then the scoring zone that the numbers count in.
   where the body went since the last clear, with the same colours. A red cross is the last
   position seen before a gap; a bigger cross is a longer gap. The black dot in a small
   ring is the body now; it is drawn on top, so old points never hide it (also on the
-  scoring-zone map). The blue dashed lines are the scoring zone: the four-sided area on the top view, its
-  extent and the z limits on the side views. The legend line under the maps names all marks.
+  scoring-zone map). The blue dashed lines are the scoring zone: the four-sided area on
+  the top view, its extent and the z limits on the side views. The legend line under the maps names all marks.
   The **Axes** button of a map sets its axis ranges in metres (from, to; an empty box is
   automatic, **Automatic** clears all four). A map with set ranges shows exactly that range,
   not at 1:1 scale. The ranges are saved on the tool computer in `recordings/map_ranges.json` and are
@@ -184,6 +184,14 @@ and Clear), then the scoring zone that the numbers count in.
     `<date>_<time>`.
   - **Clear old data** (key `c`): starts a new survey. Frames that were not saved are
     dropped, so press Save first if you want to keep them.
+- **Scoring zone** (right, below the survey): a four-sided area on the floor, and if set a
+  z range. Lost frames, frames and gaps (the survey numbers, and the saved surveys) count
+  only the frames inside it; a gap counts when the frame before or after it is inside.
+  Drag the corners 1-4 on its top-view map, or type the corners and z in the table, then
+  press **Save zone**; **Whole space** removes the zone. The centre of the zone is shown as
+  a small frame: a red arrow for +x and a green arrow for +y (the usual RViz colours). The
+  zone is saved on the tool computer in `recordings/score_zone.json`. The list of saved surveys still
+  shows the numbers of the whole space.
 
 Walk slowly with the rigid body through the whole area you need, at every height you need
 (for a thrown box: also low, near the floor, where it is caught). Areas with yellow or red
