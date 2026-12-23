@@ -47,11 +47,7 @@
         <div class="card"><div class="card-head"><h2>Side view x-z (m)</h2><button class="btn small control axes" data-map="xz" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-xz"></canvas></div>
       </div>
       <div class="card legend-card">
-        <div class="legend-head">
-          <span class="legend-title">Map points: frames received in the last 0.25 s</span>
-          <span class="note-inline" id="mappause-note" hidden>Paused: new points are faded gray, below the points from before the pause.</span>
-          <button class="btn small" id="btn-mappause" title="Stop or restart adding new points to the maps (only on this computer)">Pause map points</button>
-        </div>
+        <span class="legend-title">Map points: frames received in the last 0.25 s</span>
         <ul class="legend row-legend">
           <li><span class="sym dot" style="--c: var(--good)"></span>95% or more</li>
           <li><span class="sym dot" style="--c: var(--low)"></span>60–95%</li>
@@ -78,14 +74,20 @@
           <div class="stat wide"><div class="label">Last position (m)</div><div class="value" id="s-pos">–</div></div>
         </div>
         <div class="actions" style="margin-top: 14px">
-          <input class="control" type="text" id="save-name" placeholder="Name (optional), e.g. throw_01" aria-label="Save name">
-          <div class="row control">
-            <button class="btn primary control grow" id="btn-save">Save data <kbd>s</kbd></button>
+          <!-- the name belongs to Save; Clear and Pause change what the survey and the maps show -->
+          <div class="row nowrap control">
+            <input type="text" id="save-name" class="grow" placeholder="Name (optional), e.g. throw_01" aria-label="Save name">
+            <button class="btn primary" id="btn-save">Save data <kbd>s</kbd></button>
+          </div>
+          <div class="row nowrap">
             <button class="btn control grow" id="btn-clear">Clear old data <kbd>c</kbd></button>
+            <button class="btn grow" id="btn-mappause" title="Stop or restart drawing new points normally on the maps (only on this computer)">Pause map points <kbd>p</kbd></button>
           </div>
         </div>
         <p class="note view-only-note">View only. Save and Clear work only on the computer that runs the tool (the tool computer).</p>
         <p class="note control">Save keeps the frames since the last clear. Clear starts a new survey; frames not saved are dropped.</p>
+        <p class="note">Pause map points: new points are drawn faded gray, below the points already on the maps (only on this computer; the numbers still count).</p>
+        <p class="note paused-note" id="mappause-note" hidden>Paused since you pressed the button. Press Resume map points to draw points normally again.</p>
       </div>
       <div class="card">
         <h2>Scoring zone <span class="sub">· top view x-y (m)</span></h2>

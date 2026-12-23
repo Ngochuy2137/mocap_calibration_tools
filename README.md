@@ -172,15 +172,10 @@ and Clear), then the scoring zone that the numbers count in.
   position seen before a gap; a bigger cross is a longer gap. The black dot in a small
   ring is the body now; it is drawn on top, so old points never hide it (also on the
   scoring-zone map). The blue dashed lines are the scoring zone: the four-sided area on
-  the top view, its extent and the z limits on the side views. The legend line under the maps names all marks. Gray points (on the maps and the
-  height chart) are frames outside the scoring zone; the ring is gray when the body is
+  the top view, its extent and the z limits on the side views. The legend line under the
+  maps names all marks. Gray points (on the maps and the height chart) are frames outside
+  the scoring zone; the ring is gray when the body is
   outside it, and "Last position" then ends with "· outside the zone".
-  **Pause map points** (right of the legend): new points are then drawn faded gray and below
-  the points from before the pause, so they never cover them; the ring still shows the body
-  now. Press **Resume map points** to draw points normally again; the points from the paused
-  time stay faded (gaps from that time get no cross). This
-  changes only the maps on this computer; the survey numbers and saved data still count
-  every frame.
   When the mouse is on a time chart, each map shows the frame at that time as a purple
   dot and writes its time and two coordinates at the bottom left ("no frame" if none).
   The **Axes** button of a map sets its axis ranges in metres (from, to; an empty box is
@@ -194,6 +189,12 @@ and Clear), then the scoring zone that the numbers count in.
     `<date>_<time>`.
   - **Clear old data** (key `c`): starts a new survey. Frames that were not saved are
     dropped, so press Save first if you want to keep them.
+  - **Pause map points** (key `p`, next to Clear): new points are then drawn faded gray,
+    below the points already on the maps, so they never cover them; the ring still shows
+    the body now. **Resume map points** draws points normally again; the points from the
+    paused time stay faded (gaps from that time get no cross). This works on every
+    computer and changes only the maps in that browser; the survey numbers and saved data
+    still count every frame.
 - **Scoring zone** (right, below the survey): a four-sided area on the floor, and if set a
   z range. Lost frames, frames and gaps (the survey numbers, and the saved surveys) count
   only the frames inside it; a gap counts when the frame before or after it is inside.

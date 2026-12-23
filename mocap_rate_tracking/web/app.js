@@ -104,7 +104,7 @@ $("btn-mappause").onclick = () => {
 };
 function showMapPause() {
   const p = mapPaused();
-  $("btn-mappause").textContent = p ? "Resume map points" : "Pause map points";
+  $("btn-mappause").innerHTML = (p ? "Resume map points" : "Pause map points") + " <kbd>p</kbd>";
   $("btn-mappause").classList.toggle("primary", p);
   $("mappause-note").hidden = !p;
 }
@@ -283,8 +283,9 @@ $("btn-save").onclick = async () => {
 };
 document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (document.body.classList.contains("view-only")) return;
   if (!$("live").classList.contains("active")) return;
+  if (e.key === "p") $("btn-mappause").click();   // works on every computer (only this browser)
+  if (document.body.classList.contains("view-only")) return;
   if (e.key === "s") $("btn-save").click();
   if (e.key === "c") $("btn-clear").click();
 });
