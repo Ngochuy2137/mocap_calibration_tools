@@ -38,9 +38,9 @@
         <canvas class="time pan" id="c-z"></canvas>
       </div>
       <div class="maps">
-        <div class="card"><h2>Top view x-y (m)</h2><canvas class="map" id="c-xy"></canvas></div>
-        <div class="card"><h2>Side view y-z (m)</h2><canvas class="map" id="c-yz"></canvas></div>
-        <div class="card"><h2>Side view x-z (m)</h2><canvas class="map" id="c-xz"></canvas></div>
+        <div class="card"><div class="card-head"><h2>Top view x-y (m)</h2><button class="btn small control axes" data-map="xy" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-xy"></canvas></div>
+        <div class="card"><div class="card-head"><h2>Side view y-z (m)</h2><button class="btn small control axes" data-map="yz" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-yz"></canvas></div>
+        <div class="card"><div class="card-head"><h2>Side view x-z (m)</h2><button class="btn small control axes" data-map="xz" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-xz"></canvas></div>
       </div>
     </div>
 
@@ -108,13 +108,20 @@
         <canvas class="time" id="d-z"></canvas>
       </div>
       <div class="maps">
-        <div class="card"><h2>Top view x-y (m)</h2><canvas class="map" id="d-xy"></canvas></div>
-        <div class="card"><h2>Side view y-z (m)</h2><canvas class="map" id="d-yz"></canvas></div>
-        <div class="card"><h2>Side view x-z (m)</h2><canvas class="map" id="d-xz"></canvas></div>
+        <div class="card"><div class="card-head"><h2>Top view x-y (m)</h2><button class="btn small control axes" data-map="xy" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="d-xy"></canvas></div>
+        <div class="card"><div class="card-head"><h2>Side view y-z (m)</h2><button class="btn small control axes" data-map="yz" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="d-yz"></canvas></div>
+        <div class="card"><div class="card-head"><h2>Side view x-z (m)</h2><button class="btn small control axes" data-map="xz" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="d-xz"></canvas></div>
       </div>
     </div>
   </section>
 </main>
+<div id="axes-pop" class="pop" hidden>
+  <div class="pop-title" id="ax-title"></div>
+  <label class="pop-row"><span id="ax-h"></span> from <input id="ax-0" type="number" step="0.1"> to <input id="ax-1" type="number" step="0.1"> m</label>
+  <label class="pop-row"><span id="ax-v"></span> from <input id="ax-2" type="number" step="0.1"> to <input id="ax-3" type="number" step="0.1"> m</label>
+  <p class="note">An empty box is automatic. Saved on the tool computer, for the Live and Saved pages of every computer.</p>
+  <div class="row"><button class="btn small primary" id="ax-save">Save</button><button class="btn small" id="ax-auto">Automatic</button><button class="btn small" id="ax-cancel">Cancel</button></div>
+</div>
 <div id="toast"></div>
 <script src="/charts.js"></script>
 <script src="/app.js"></script>

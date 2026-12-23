@@ -21,7 +21,8 @@ function fmt(v, step) {
 
 class Chart {
   // opts: {equal: bool (1:1 scale, for maps), xRange: [a, b] fixed, yMin, yMinSpan,
-  //        xLabel, yLabel, onHover(x or null),
+  //        xLabel, yLabel, onHover(x or null), fixed: [xmin, xmax, ymin, ymax] set by the user
+  //        (null = automatic; a map with all four set shows exactly that range),
   //        onPan(phase, dx): mouse drag; phase "move" (dx in x units since the press) or "end"}
   constructor(canvas, opts) {
     this.c = canvas;
@@ -96,6 +97,12 @@ class Chart {
     } else if (!this.o.yRange) {
       if (y1 - y0 < this.o.yMinSpan) { const c = (y0 + y1) / 2; y0 = c - this.o.yMinSpan / 2; y1 = c + this.o.yMinSpan / 2; }
       const m = (y1 - y0) * 0.06; y1 += m; if (this.o.yMin === undefined) y0 -= m;
+    }
+    const f = this.o.fixed;
+    if (f) {
+      if (f[0] != null) x0 = f[0]; if (f[1] != null) x1 = f[1];
+      if (f[2] != null) y0 = f[2]; if (f[3] != null) y1 = f[3];
+      if (y1 - y0 < 1e-9) y1 = y0 + 1;
     }
     if (x1 - x0 < 1e-9) x1 = x0 + 1;
     return [x0, x1, y0, y1];

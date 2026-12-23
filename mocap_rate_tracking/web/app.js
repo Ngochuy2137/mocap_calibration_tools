@@ -215,6 +215,54 @@ document.addEventListener("keydown", (e) => {
 // Only the computer that runs the tool may change data; other computers only view.
 api("/api/role").then((r) => document.body.classList.toggle("view-only", !r.can_change));
 
+// ---------------------------------------------------------------- map axis ranges
+// Each map can have fixed axis ranges (Axes button), kept on the server for every computer.
+const AXES = {xy: ["x", "y"], yz: ["y", "z"], xz: ["x", "z"]};
+let RANGES = {};
+function applyRanges() {
+  for (const k of Object.keys(AXES)) {
+    const f = RANGES[k] || null;
+    live[k].o.fixed = detail[k].o.fixed = f;
+  }
+  D.dirty = true;
+}
+api("/api/map_ranges").then((r) => { RANGES = r; applyRanges(); }).catch(() => {});
+let axMap = null;
+for (const b of document.querySelectorAll("button.axes")) {
+  b.onclick = (e) => {
+    e.stopPropagation();
+    axMap = b.dataset.map;
+    const [h, v] = AXES[axMap], f = RANGES[axMap] || [null, null, null, null];
+    $("ax-title").textContent = `Axis ranges of the map ${h}-${v}`;
+    $("ax-h").textContent = h; $("ax-v").textContent = v;
+    for (let i = 0; i < 4; i++) $("ax-" + i).value = f[i] ?? "";
+    const pop = $("axes-pop"), r = b.getBoundingClientRect();
+    pop.hidden = false;
+    pop.style.top = r.bottom + window.scrollY + 6 + "px";
+    pop.style.left = Math.max(8, Math.min(r.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 8)) + window.scrollX + "px";
+    $("ax-0").focus();
+  };
+}
+async function saveRange(vals) {
+  try {
+    RANGES = await api("/api/map_ranges", {map: axMap, range: vals});
+    applyRanges(); $("axes-pop").hidden = true;
+    toast(vals.every((v) => v === null) ? "Automatic axis ranges." : "Axis ranges saved.");
+  } catch (e) { toast("Not saved: " + e.message); }
+}
+$("ax-save").onclick = () => saveRange([0, 1, 2, 3].map((i) => {
+  const t = $("ax-" + i).value.trim(); return t === "" ? null : Number(t);
+}));
+$("ax-auto").onclick = () => saveRange([null, null, null, null]);
+$("ax-cancel").onclick = () => { $("axes-pop").hidden = true; };
+$("axes-pop").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("ax-save").click();
+  if (e.key === "Escape") $("ax-cancel").click();
+});
+document.addEventListener("mousedown", (e) => {
+  if (!$("axes-pop").hidden && !e.target.closest("#axes-pop, button.axes")) $("axes-pop").hidden = true;
+});
+
 // ---------------------------------------------------------------- saved surveys
 const D = {name: null, data: null, hover: null, maps: newMapStore(), dirty: true};
 function hoverDetail(t) { D.hover = t; D.dirty = true; }

@@ -91,6 +91,16 @@ canvas.pan.dragging { cursor: grabbing; }
 .paused[hidden] { display: none; }
 .paused-text { color: var(--ink2); font-size: 0.9rem; }
 .btn.small { min-height: 36px; padding: 4px 14px; }
+.card-head .axes { margin-left: auto; min-height: 30px; padding: 2px 12px; }
+/* the axis range form of a map (Axes button) */
+.pop { position: absolute; z-index: 20; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+       box-shadow: 0 6px 24px rgba(0,0,0,.14); padding: 14px 16px; width: 380px; }
+.pop[hidden] { display: none; }
+.pop-title { font-weight: 650; margin-bottom: 8px; }
+.pop-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+.pop-row span { width: 24px; font-weight: 600; }
+.pop-row input { width: 90px; font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; }
+.pop .note { margin: 8px 0 10px; }
 canvas.map { height: 260px; }
 
 /* ---------- side panel */

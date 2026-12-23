@@ -97,6 +97,42 @@ class Tracker:
     def saves_dir(self):
         return Path(self.args.out) / "saves"
 
+    # Axis ranges of the three maps, set by the user on the page and kept in <out>/map_ranges.json:
+    # {"xy": [hmin, hmax, vmin, vmax], ...}, metres; null = automatic.
+    MAP_KEYS = ("xy", "yz", "xz")
+
+    def ranges_file(self):
+        return Path(self.args.out) / "map_ranges.json"
+
+    def map_ranges(self):
+        try:
+            data = json.loads(self.ranges_file().read_text())
+        except (OSError, ValueError):
+            return {}
+        return {k: v for k, v in data.items() if k in self.MAP_KEYS} if isinstance(data, dict) else {}
+
+    def set_map_range(self, key, values):
+        if key not in self.MAP_KEYS:
+            raise ValueError("unknown map")
+        if not isinstance(values, list) or len(values) != 4:
+            raise ValueError("give four values: horizontal min, max, vertical min, max")
+        vals = [None if v is None else float(v) for v in values]
+        for a, b in ((vals[0], vals[1]), (vals[2], vals[3])):
+            if a is not None and b is not None and a >= b:
+                raise ValueError("each min must be smaller than its max")
+        with self.lock:
+            data = self.map_ranges()
+            if all(v is None for v in vals):
+                data.pop(key, None)
+            else:
+                data[key] = vals
+            f = self.ranges_file()
+            f.parent.mkdir(parents=True, exist_ok=True)
+            tmp = f.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data, indent=1))
+            tmp.replace(f)
+        return data
+
     def saved_detail(self, name):
         folder = saves.folder_of(self.saves_dir(), name)
         key = (folder.name, (folder / "data.csv").stat().st_mtime)
@@ -178,6 +214,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(200, {"can_change": self.can_change()})
         if path == "/api/snapshot":
             return self.send(200, self.tracker.snapshot())
+        if path == "/api/map_ranges":
+            return self.send(200, self.tracker.map_ranges())
         if path == "/api/events":
             return self.events()
         if path == "/api/saves":
@@ -209,6 +247,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/clear":
                 self.tracker.clear()
                 return self.send(200, {"ok": True})
+            if path == "/api/map_ranges":
+                b = self.body_json()
+                return self.send(200, self.tracker.set_map_range(b.get("map"), b.get("range")))
             if path == "/api/save":
                 name = (self.body_json().get("name") or "").strip() or None
                 return self.send(200, self.tracker.save(name))

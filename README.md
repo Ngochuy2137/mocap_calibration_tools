@@ -166,8 +166,12 @@ it only from the mocap network, for example
 - **Three small maps** (top view x-y, side views y-z and x-z, 1:1 scale): where the body
   went since the last clear, with the same colours. A red cross is the last position seen
   before a gap; a bigger cross is a longer gap. The black ring is the body now.
+  The **Axes** button of a map sets its axis ranges in metres (from, to; an empty box is
+  automatic, **Automatic** clears all four). A map with set ranges shows exactly that range,
+  not at 1:1 scale. The ranges are saved on the tool computer in `recordings/map_ranges.json` and are
+  used on the Live and Saved pages of every computer, also after a restart.
 - **Right side:** rate, lost frames, frames, gaps and last position since the last clear;
-  the buttons (only on the tool computer):
+  the buttons:
   - **Save data** (key `s`): saves the frames since the last clear. Type a name first if
     you want one (letters, digits, `.`, `_`, `-`); without a name the folder is
     `<date>_<time>`.
