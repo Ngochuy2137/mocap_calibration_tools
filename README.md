@@ -112,10 +112,12 @@ The tool runs on the computer that receives the Motive stream (the tool computer
 Only the tool computer itself and computers of the mocap network (192.168.1.0/24) can open it. There
 is no login:
 
-- **On the tool computer** you can use every button: Save, Clear, Rename and Delete.
-- **Other computers only view.** They see the live survey and the saved surveys and can
-  download a CSV, but the buttons that change data are hidden, and the tool refuses
-  these actions from them. The page shows "View only" at the top right.
+- Every computer that can open the page can use every button: Save, Clear, Rename and
+  Delete, as on the tool computer.
+- With `--view-only-others`, only the tool computer can change data. Other computers then only view:
+  they see the live survey and the saved surveys and can download a CSV, but the buttons
+  that change data are hidden, and the tool refuses these actions from them. The page
+  shows "View only" at the top right.
 
 ### 3.1. Run it
 
@@ -133,6 +135,7 @@ to stop. Options:
 - `--port`: web port (default 8780);
 - `--allow`: networks that may open the page (default `192.168.1.0/24`; the tool computer itself is
   always allowed). Other computers get "403 Forbidden".
+- `--view-only-others`: only the tool computer can change data; other computers can only view.
 
 ### 3.2. Open the page
 

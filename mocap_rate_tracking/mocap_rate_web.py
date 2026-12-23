@@ -7,8 +7,9 @@ body, and serves a web page with:
 - Saved: the saved surveys, with their charts; rename, delete, download the CSV.
 
 Who can open it: this computer and the computers in the allowed networks (default: the
-mocap network 192.168.1.0/24). There is no login. Only this computer can change data
-(Save, Clear, Rename, Delete); the other computers can only view.
+mocap network 192.168.1.0/24). There is no login. Every computer that can open the page can
+change data (Save, Clear, Rename, Delete). With --view-only-others, only this computer can
+change data and the other computers can only view.
 
 Example, from the root of this repository:
   python3 mocap_rate_tracking/mocap_rate_web.py --body box --server 192.168.1.10
@@ -126,6 +127,7 @@ def rnd(items):
 class Handler(http.server.BaseHTTPRequestHandler):
     tracker = None
     allowed = []
+    view_only_others = False
 
     def log_message(self, *a):
         pass
@@ -136,9 +138,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return ip.is_loopback or any(ip in net for net in self.allowed)
 
     def can_change(self):
-        """True if the browser runs on this computer: only then may it change data."""
+        """True if the browser may change data: any allowed computer, or with
+        --view-only-others only the browser on this computer."""
         client = self.client_address[0]
-        return ipaddress.ip_address(client).is_loopback or client == self.connection.getsockname()[0]
+        if ipaddress.ip_address(client).is_loopback or client == self.connection.getsockname()[0]:
+            return True
+        return not self.view_only_others and self.client_allowed()
 
     def send(self, code, body, ctype="application/json", headers=()):
         data = body if isinstance(body, bytes) else (json.dumps(body) if ctype == "application/json" else body).encode()
@@ -254,6 +259,9 @@ def main():
     p.add_argument("--allow", default="192.168.1.0/24",
                    help="networks that may open the page, comma separated (default: 192.168.1.0/24); "
                         "this computer itself is always allowed")
+    p.add_argument("--view-only-others", action="store_true",
+                   help="only this computer can change data (Save, Clear, Rename, Delete); "
+                        "other computers can only view (default: every allowed computer can change data)")
     p.add_argument("--out", default=str(ROOT / "recordings"), help="folder for the saves (saves/ inside it)")
     args = p.parse_args()
 
@@ -269,10 +277,12 @@ def main():
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, on_term)
     Handler.allowed = [ipaddress.ip_network(n.strip()) for n in args.allow.split(",") if n.strip()]
+    Handler.view_only_others = args.view_only_others
     Handler.tracker = Tracker(args)
     Handler.tracker.start()
     print(f"Reading {args.body}@{args.server}. Open http://localhost:{args.port} "
-          f"(allowed networks: {args.allow}, view only; this computer can change data). Ctrl+C stops.")
+          f"(allowed networks: {args.allow}; "
+          f"{'only this computer can change data' if args.view_only_others else 'every allowed computer can change data'}). Ctrl+C stops.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
