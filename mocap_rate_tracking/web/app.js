@@ -90,9 +90,9 @@ let LM = newMapStore();
 const live = {
   rate: new Chart($("c-rate"), {xRange: [-30, 0], onHover: hoverLive, onPan: panLive}),
   z: new Chart($("c-z"), {xRange: [-30, 0], yMin: 0, yMaxAtLeast: 2, xLabel: "time (s, 0 = now)", onHover: hoverLive, onPan: panLive}),
-  xy: new Chart($("c-xy"), {equal: true, cachePoints: true}),
-  yz: new Chart($("c-yz"), {equal: true, cachePoints: true}),
-  xz: new Chart($("c-xz"), {equal: true, cachePoints: true}),
+  xy: new Chart($("c-xy"), {equal: true, cachePoints: true, xLabel: "x (m)", yLabel: "y (m)"}),
+  yz: new Chart($("c-yz"), {equal: true, cachePoints: true, xLabel: "y (m)", yLabel: "z (m)"}),
+  xz: new Chart($("c-xz"), {equal: true, cachePoints: true, xLabel: "x (m)", yLabel: "z (m)"}),
 };
 
 async function connect() {
@@ -235,7 +235,7 @@ api("/api/role").then((r) => document.body.classList.toggle("view-only", !r.can_
 // frames inside it (README 3). Edit it on its map (drag the corners) or in the table; Save
 // sends it to the server, which keeps it for every computer.
 let ZONE = null, zoneShown = "?", ZQ = null, ZZ = [null, null], zUnsaved = false, zDirty = true, zDrag = -1;
-const zmap = new Chart($("z-map"), {equal: true, cachePoints: true});
+const zmap = new Chart($("z-map"), {equal: true, cachePoints: true, xLabel: "x (m)", yLabel: "y (m)"});
 const r2 = (v) => Math.round(v * 100) / 100;
 const zoneText = (z) => !z ? "whole space" : [z.quad ? "corners " + z.quad.map((p) => `(${p[0]}, ${p[1]})`).join(" ") : "",
   z.z ? `z ${z.z[0] ?? "…"} to ${z.z[1] ?? "…"}` : ""].filter(Boolean).join(", ");
@@ -380,9 +380,9 @@ function hoverDetail(t) { D.hover = t; D.dirty = true; }
 const detail = {
   rate: new Chart($("d-rate"), {onHover: hoverDetail, yMin: 0}),
   z: new Chart($("d-z"), {yMin: 0, yMaxAtLeast: 2, xLabel: "time from the start (s)", onHover: hoverDetail}),
-  xy: new Chart($("d-xy"), {equal: true, cachePoints: true}),
-  yz: new Chart($("d-yz"), {equal: true, cachePoints: true}),
-  xz: new Chart($("d-xz"), {equal: true, cachePoints: true}),
+  xy: new Chart($("d-xy"), {equal: true, cachePoints: true, xLabel: "x (m)", yLabel: "y (m)"}),
+  yz: new Chart($("d-yz"), {equal: true, cachePoints: true, xLabel: "y (m)", yLabel: "z (m)"}),
+  xz: new Chart($("d-xz"), {equal: true, cachePoints: true, xLabel: "x (m)", yLabel: "z (m)"}),
 };
 
 async function loadSaves() {

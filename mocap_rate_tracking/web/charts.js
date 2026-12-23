@@ -29,7 +29,7 @@ class Chart {
     this.o = Object.assign({yMinSpan: 0.5}, opts || {});
     this.data = {};
     this.cursor = null;
-    this.pad = {l: 56, r: 14, t: 10, b: this.o.xLabel ? 44 : 26};
+    this.pad = {l: this.o.yLabel ? 74 : 56, r: 14, t: 10, b: this.o.xLabel ? 44 : 26};
     if (this.o.onHover) {
       canvas.addEventListener("mousemove", (e) => {
         const r = canvas.getBoundingClientRect();
@@ -151,6 +151,11 @@ class Chart {
     if (this.o.xLabel) {
       g.textAlign = "center"; g.textBaseline = "bottom"; g.fillStyle = COLORS.ink;
       g.fillText(this.o.xLabel, p.l + w / 2, H - 2);
+    }
+    if (this.o.yLabel) {   // name of the vertical axis, turned to read upwards
+      g.save(); g.translate(4, p.t + h / 2); g.rotate(-Math.PI / 2);
+      g.textAlign = "center"; g.textBaseline = "top"; g.fillStyle = COLORS.ink;
+      g.fillText(this.o.yLabel, 0, 0); g.restore();
     }
 
     g.save();
