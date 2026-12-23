@@ -46,7 +46,7 @@
 
     <div class="column">
       <div class="card">
-        <h2>Since the last clear</h2>
+        <h2>Since the last clear <span class="sub" id="s-where">· whole space</span></h2>
         <div class="stats">
           <div class="stat"><div class="label">Rate</div><div class="value" id="s-rate">–</div></div>
           <div class="stat"><div class="label">Lost frames</div><div class="value" id="s-lost">–</div></div>
@@ -54,6 +54,24 @@
           <div class="stat"><div class="label">Gaps</div><div class="value" id="s-gaps">–</div></div>
           <div class="stat wide"><div class="label">Last position (m)</div><div class="value" id="s-pos">–</div></div>
         </div>
+      </div>
+      <div class="card">
+        <h2>Scoring zone <span class="sub">· top view x-y (m)</span></h2>
+        <canvas class="map zmap" id="z-map"></canvas>
+        <table class="zone">
+          <thead><tr><th>Corner</th><th>x</th><th>y</th></tr></thead>
+          <tbody id="z-rows"></tbody>
+          <tbody><tr><th>z from / to</th><td><input type="number" step="0.1" id="z-z0"></td><td><input type="number" step="0.1" id="z-z1"></td></tr></tbody>
+        </table>
+        <div class="row control" style="margin-top: 10px; align-items: center">
+          <button class="btn small primary" id="z-save">Save zone</button>
+          <button class="btn small" id="z-clear">Whole space</button>
+          <span class="zstate" id="z-state"></span>
+        </div>
+        <p class="note">Lost frames, frames and gaps count only the frames inside the zone: the
+          four-sided area on the floor (drag its corners 1-4 on the map, or type them; + is its
+          centre) and, if set, between z from and to. A gap counts when the frame before or after
+          it is inside. Saved on the tool computer; used for the live and saved surveys.</p>
       </div>
       <div class="card">
         <h2>Survey</h2>

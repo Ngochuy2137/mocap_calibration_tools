@@ -166,6 +166,15 @@ it only from the mocap network, for example
 - **Three small maps** (top view x-y, side views y-z and x-z, 1:1 scale): where the body
   went since the last clear, with the same colours. A red cross is the last position seen
   before a gap; a bigger cross is a longer gap. The black ring is the body now.
+  The blue dashed lines are the scoring zone (below): the four-sided area on the top view,
+  its extent and the z limits on the side views.
+- **Scoring zone** (right side): a four-sided area on the floor, and if set a z range. Lost
+  frames, frames and gaps ("Since the last clear", and the saved surveys) count only the
+  frames inside it; a gap counts when the frame before or after it is inside. Drag the
+  corners 1-4 on its top-view map (+ is the centre), or type the corners and z in the table,
+  then press **Save zone**; **Whole space** removes the zone. The zone is saved on the tool computer in
+  `recordings/score_zone.json`. The list of saved surveys still shows the numbers of the
+  whole space.
   The **Axes** button of a map sets its axis ranges in metres (from, to; an empty box is
   automatic, **Automatic** clears all four). A map with set ranges shows exactly that range,
   not at 1:1 scale. The ranges are saved on the tool computer in `recordings/map_ranges.json` and are

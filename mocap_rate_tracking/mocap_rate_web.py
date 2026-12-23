@@ -42,7 +42,7 @@ class Tracker:
 
     def __init__(self, args):
         self.args, self.lock = args, threading.Lock()
-        self.survey = core.Survey(args.fps, history=RATE_KEEP)
+        self.survey = core.Survey(args.fps, history=RATE_KEEP, zone=self.zone())
         self.stream = None
         self.saved_cache = {}
 
@@ -133,12 +133,71 @@ class Tracker:
             tmp.replace(f)
         return data
 
+    # Scoring zone (README 3, core.in_zone): the survey numbers count only frames inside it.
+    # Kept in <out>/score_zone.json: {"quad": [[x, y] x 4], "z": [min, max]} (metres).
+    def zone_file(self):
+        return Path(self.args.out) / "score_zone.json"
+
+    def zone(self):
+        try:
+            data = json.loads(self.zone_file().read_text())
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) and (data.get("quad") or data.get("z")) else None
+
+    @staticmethod
+    def check_zone(zone):
+        """The zone cleaned, or None for the whole space; ValueError if it is not valid."""
+        if not zone:
+            return None
+        if not isinstance(zone, dict):
+            raise ValueError("give the zone as {quad: [[x, y] x 4], z: [min, max]}")
+        out = {}
+        quad = zone.get("quad")
+        if quad is not None:
+            if not isinstance(quad, list) or len(quad) != 4 or not all(isinstance(p, list) and len(p) == 2 for p in quad):
+                raise ValueError("the zone needs 4 corners, each [x, y]")
+            quad = [[float(a), float(b)] for a, b in quad]
+            area = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(quad, quad[1:] + quad[:1])) / 2
+            if abs(area) < 1e-4:
+                raise ValueError("the 4 corners make no area")
+
+            def cross(p, q, r, s):   # do segments pq and rs cross?
+                d = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+                return d(p, q, r) * d(p, q, s) < 0 and d(r, s, p) * d(r, s, q) < 0
+            if cross(quad[0], quad[1], quad[2], quad[3]) or cross(quad[1], quad[2], quad[3], quad[0]):
+                raise ValueError("two sides of the zone cross: put the corners in order around it")
+            out["quad"] = quad
+        z = zone.get("z")
+        if z is not None:
+            if not isinstance(z, list) or len(z) != 2:
+                raise ValueError("z: give [min, max]")
+            lo, hi = [None if a is None else float(a) for a in z]
+            if lo is not None and hi is not None and lo >= hi:
+                raise ValueError("z: min must be smaller than max")
+            if lo is not None or hi is not None:
+                out["z"] = [lo, hi]
+        return out or None
+
+    def set_zone(self, zone):
+        clean = self.check_zone(zone)
+        f = self.zone_file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(clean or {}, indent=1))
+        tmp.replace(f)
+        with self.lock:
+            self.survey.set_zone(clean)
+        self.saved_cache = {}
+        return clean
+
     def saved_detail(self, name):
         folder = saves.folder_of(self.saves_dir(), name)
-        key = (folder.name, (folder / "data.csv").stat().st_mtime)
+        zone = self.zone()
+        key = (folder.name, (folder / "data.csv").stat().st_mtime, json.dumps(zone))
         if key not in self.saved_cache:
             rows = saves.load_rows(folder)
-            s = core.replay(rows, self.args.fps)
+            s = core.replay(rows, self.args.fps, zone=zone)
             t0 = rows[0][0] if rows else 0.0
             self.saved_cache = {key: {"info": saves.info(folder), "t0": t0, "fps": s.fps,
                                       "rate": [list(p) for p in s.rate],
@@ -216,6 +275,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(200, self.tracker.snapshot())
         if path == "/api/map_ranges":
             return self.send(200, self.tracker.map_ranges())
+        if path == "/api/zone":
+            return self.send(200, {"zone": self.tracker.zone()})
         if path == "/api/events":
             return self.events()
         if path == "/api/saves":
@@ -247,6 +308,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/clear":
                 self.tracker.clear()
                 return self.send(200, {"ok": True})
+            if path == "/api/zone":
+                return self.send(200, {"zone": self.tracker.set_zone(self.body_json().get("zone"))})
             if path == "/api/map_ranges":
                 b = self.body_json()
                 return self.send(200, self.tracker.set_map_range(b.get("map"), b.get("range")))

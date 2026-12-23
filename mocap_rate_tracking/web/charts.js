@@ -64,6 +64,7 @@ class Chart {
 
   ranges(w, h) {
     const d = this.data;
+    if (this.o.frozen) return this.o.frozen;   // kept while a corner of the zone is dragged
     if (d.bounds) {   // [xmin, xmax, ymin, ymax] given by the caller: no scan of all points
       let [x0, x1, y0, y1] = d.bounds;
       if (!isFinite(x0)) { x0 = 0; x1 = 1; y0 = 0; y1 = 1; }
@@ -121,6 +122,7 @@ class Chart {
     const p = this.pad, w = W - p.l - p.r, h = H - p.t - p.b;
     const [x0, x1, y0, y1] = this.ranges(w, h);
     this.x0 = x0; this.sx = w / (x1 - x0);
+    this.y0 = y0; this.sy = h / (y1 - y0); this.ph = h; this.r = [x0, x1, y0, y1];
     const X = (x) => p.l + (x - x0) * this.sx;
     const Y = (y) => p.t + h - (y - y0) * (h / (y1 - y0));
     const font = Chart.font || (Chart.font = getComputedStyle(document.body).fontFamily);
@@ -161,6 +163,17 @@ class Chart {
       g.fillStyle = COLORS.ink2; g.textAlign = "left"; g.textBaseline = "bottom";
       g.fillText(d.hline.label, p.l + 6, Y(d.hline.y) - 3);
     }
+    // the scoring zone: poly = closed polygon, rect = [x0, x1, y0, y1] (null = no limit)
+    g.setLineDash([6, 4]); g.strokeStyle = COLORS.blue; g.lineWidth = 1.8;
+    if (d.poly) {
+      g.beginPath(); d.poly.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.closePath(); g.stroke();
+    }
+    if (d.rect) {
+      const [a, b, c2, e] = d.rect;
+      const rx0 = a == null ? x0 - 1 : a, rx1 = b == null ? x1 + 1 : b, ry0 = c2 == null ? y0 - 1 : c2, ry1 = e == null ? y1 + 1 : e;
+      g.strokeRect(X(rx0), Y(ry1), X(rx1) - X(rx0), Y(ry0) - Y(ry1));
+    }
+    g.setLineDash([]);
     for (const l of d.lines || []) {
       g.strokeStyle = l.color; g.lineWidth = l.width || 2; g.lineJoin = "round";
       g.beginPath();
@@ -205,6 +218,19 @@ class Chart {
     for (const q of d.crosses || []) {
       const s = 4 + Math.min(q[2], 100) * 0.08, cx = X(q[0]), cy = Y(q[1]);
       g.beginPath(); g.moveTo(cx - s, cy - s); g.lineTo(cx + s, cy + s); g.moveTo(cx - s, cy + s); g.lineTo(cx + s, cy - s); g.stroke();
+    }
+    if (d.handles) {   // corners of the zone that can be dragged, numbered 1-4
+      d.handles.forEach((q, i) => {
+        g.fillStyle = "#fff"; g.strokeStyle = COLORS.blue; g.lineWidth = 2.5;
+        g.beginPath(); g.arc(X(q[0]), Y(q[1]), 8, 0, 2 * Math.PI); g.fill(); g.stroke();
+        g.fillStyle = COLORS.blue; g.font = `bold 11px ${font}`; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText(String(i + 1), X(q[0]), Y(q[1]) + 0.5);
+      });
+    }
+    if (d.center) {   // centre of the zone
+      const cx = X(d.center[0]), cy = Y(d.center[1]);
+      g.strokeStyle = COLORS.blue; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(cx - 7, cy); g.lineTo(cx + 7, cy); g.moveTo(cx, cy - 7); g.lineTo(cx, cy + 7); g.stroke();
     }
     if (d.ring) {
       g.strokeStyle = "#fff"; g.lineWidth = 5;

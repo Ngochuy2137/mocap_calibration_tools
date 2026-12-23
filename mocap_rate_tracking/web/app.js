@@ -134,6 +134,7 @@ function updateStats() {
   let text = s.status === "NO DATA" ? `NO DATA for ${s.since_last.toFixed(1)} s` : s.status === "WAITING" ? "Waiting for frames" : s.status;
   if (s.status === "OK" || s.status === "LOW RATE") text += ` · ${s.hz.toFixed(0)} Hz`;
   setPill(kinds[s.status], text);
+  showZone(s.zone);
   $("s-rate").innerHTML = `${s.hz.toFixed(1)} <small>Hz</small>`;
   $("s-lost").innerHTML = `${s.lost_percent.toFixed(1)}% <small>(${s.lost})</small>`;
   $("s-frames").textContent = s.frames;
@@ -170,11 +171,25 @@ function drawLive() {
   live.rate.cursor = live.z.cursor = L.hover;
   live.rate.draw(); live.z.draw();
   drawMaps(live, LM, L.log.length ? L.log[L.log.length - 1] : null);
+  drawZoneMap();
 }
 
 function drawMaps(charts, st, last) {
   for (const [k, i, j] of MAPS) {
-    charts[k].set({points: st[k].pts, crosses: st[k].cr, bounds: st[k].b, ring: last ? [last[i], last[j]] : null});
+    // the scoring zone: the quad on the top view; on a side view the quad's extent and the z limits
+    let poly = null, rect = null;
+    if (ZONE) {
+      const q = ZONE.quad, z = ZONE.z || [null, null];
+      const ext = (n) => q ? [Math.min(...q.map((p) => p[n])), Math.max(...q.map((p) => p[n]))] : [null, null];
+      if (k === "xy") poly = q || null; else rect = [...ext(i - 1), ...z];
+    }
+    // the map's range also takes in the zone, so the whole zone is seen
+    const b = st[k].b.slice(), grow = (x, y) => {
+      if (x != null) { b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); }
+      if (y != null) { b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); } };
+    (poly || []).forEach((p) => grow(p[0], p[1]));
+    if (rect) { grow(rect[0], rect[2]); grow(rect[1], rect[3]); }
+    charts[k].set({points: st[k].pts, crosses: st[k].cr, bounds: b, ring: last ? [last[i], last[j]] : null, poly, rect});
     charts[k].draw();
   }
 }
@@ -214,6 +229,102 @@ document.addEventListener("keydown", (e) => {
 });
 // Only the computer that runs the tool may change data; other computers only view.
 api("/api/role").then((r) => document.body.classList.toggle("view-only", !r.can_change));
+
+// ---------------------------------------------------------------- scoring zone
+// A four-sided area on the floor (and an optional z range): the survey numbers count only the
+// frames inside it (README 3). Edit it on its map (drag the corners) or in the table; Save
+// sends it to the server, which keeps it for every computer.
+let ZONE = null, zoneShown = "?", ZQ = null, ZZ = [null, null], zUnsaved = false, zDirty = true, zDrag = -1;
+const zmap = new Chart($("z-map"), {equal: true, cachePoints: true});
+const r2 = (v) => Math.round(v * 100) / 100;
+const zoneText = (z) => !z ? "whole space" : [z.quad ? "corners " + z.quad.map((p) => `(${p[0]}, ${p[1]})`).join(" ") : "",
+  z.z ? `z ${z.z[0] ?? "…"} to ${z.z[1] ?? "…"}` : ""].filter(Boolean).join(", ");
+function defaultQuad() {   // a first zone to drag: the area surveyed so far, or 2 m x 2 m
+  const b = LM.xy.b;
+  const [x0, x1, y0, y1] = isFinite(b[0]) && b[1] - b[0] > 0.2 && b[3] - b[2] > 0.2 ? b.map(r2) : [-1, 1, -1, 1];
+  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+}
+for (let i = 0; i < 4; i++) {
+  $("z-rows").insertAdjacentHTML("beforeend",
+    `<tr><th>${i + 1}</th><td><input type="number" step="0.05" id="zq-${i}-0"></td><td><input type="number" step="0.05" id="zq-${i}-1"></td></tr>`);
+}
+function fillZoneInputs() {
+  for (let i = 0; i < 4; i++) for (const n of [0, 1]) {
+    const inp = $(`zq-${i}-${n}`); if (document.activeElement !== inp) inp.value = ZQ ? ZQ[i][n] : "";
+  }
+  for (const n of [0, 1]) { const inp = $(`z-z${n}`); if (document.activeElement !== inp) inp.value = ZZ[n] ?? ""; }
+}
+function setZoneState() {
+  const st = $("z-state");
+  st.className = "zstate" + (zUnsaved ? " unsaved" : "");
+  st.textContent = zUnsaved ? "Not saved yet" : ZONE ? "Saved" : "No zone: the numbers use the whole space";
+}
+function showZone(z) {   // the zone saved on the server (from the stats); the editor follows it unless edited
+  const key = JSON.stringify(z || null);
+  if (key === zoneShown) return;
+  zoneShown = key; ZONE = z || null; D.dirty = true;
+  $("s-where").textContent = "· " + (ZONE ? "in the scoring zone" : "whole space");
+  if (!zUnsaved) {
+    ZQ = ZONE && ZONE.quad ? ZONE.quad.map((p) => p.slice()) : null;
+    ZZ = ZONE && ZONE.z ? ZONE.z.slice() : [null, null];
+    fillZoneInputs(); zDirty = true;
+  }
+  setZoneState();
+}
+function zoneEdited() { zUnsaved = true; zDirty = true; setZoneState(); }
+document.querySelector("table.zone").addEventListener("input", () => {
+  const q = [0, 1, 2, 3].map((i) => [0, 1].map((n) => $(`zq-${i}-${n}`).value.trim()));
+  if (q.every((p) => p.every((t) => t !== "" && isFinite(Number(t))))) ZQ = q.map((p) => p.map(Number));
+  ZZ = [0, 1].map((n) => { const t = $(`z-z${n}`).value.trim(); return t === "" ? null : Number(t); });
+  zoneEdited();
+});
+document.querySelector("table.zone").addEventListener("keydown", (e) => { if (e.key === "Enter") $("z-save").click(); });
+async function saveZone(zone) {
+  try {
+    const r = await api("/api/zone", {zone});
+    zUnsaved = false; zoneShown = "?"; showZone(r.zone);
+    toast(r.zone ? "Scoring zone saved." : "Scoring zone: whole space.");
+    if (D.name) select(D.name);
+  } catch (e) { toast("Not saved: " + e.message); }
+}
+$("z-save").onclick = () => {
+  if (!ZQ) ZQ = defaultQuad();
+  saveZone({quad: ZQ, z: ZZ.some((v) => v !== null) ? ZZ : null});
+};
+$("z-clear").onclick = () => saveZone(null);
+// drag a corner (the map's ranges stay fixed while dragging)
+const zc = $("z-map");
+const zPx = (q) => [zmap.pad.l + (q[0] - zmap.x0) * zmap.sx, zmap.pad.t + zmap.ph - (q[1] - zmap.y0) * zmap.sy];
+const zMouse = (e) => { const r = zc.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const zHit = (m) => (ZQ || []).findIndex((q) => { const p = zPx(q); return Math.hypot(p[0] - m[0], p[1] - m[1]) < 12; });
+zc.addEventListener("mousedown", (e) => {
+  if (document.body.classList.contains("view-only") || e.button !== 0) return;
+  if (!ZQ) { ZQ = defaultQuad(); fillZoneInputs(); zoneEdited(); }
+  zDrag = zHit(zMouse(e));
+  if (zDrag >= 0) { zmap.o.frozen = zmap.r.slice(); e.preventDefault(); }
+});
+window.addEventListener("mousemove", (e) => {
+  if (zDrag < 0) {
+    if (e.target === zc) zc.style.cursor = !document.body.classList.contains("view-only") && zHit(zMouse(e)) >= 0 ? "grab" : "";
+    return;
+  }
+  const m = zMouse(e);
+  ZQ[zDrag] = [r2(zmap.x0 + (m[0] - zmap.pad.l) / zmap.sx), r2(zmap.y0 + (zmap.pad.t + zmap.ph - m[1]) / zmap.sy)];
+  zc.style.cursor = "grabbing"; fillZoneInputs(); zoneEdited();
+});
+window.addEventListener("mouseup", () => {
+  if (zDrag < 0) return;
+  zDrag = -1; zmap.o.frozen = null; zc.style.cursor = ""; zDirty = true;
+});
+function drawZoneMap() {
+  if (!zDirty && frame % 30) return;   // redraw on a change, else twice per second (new frames)
+  zDirty = false;
+  const q = ZQ, b = LM.xy.b.slice();
+  for (const p of q || []) { b[0] = Math.min(b[0], p[0]); b[1] = Math.max(b[1], p[0]); b[2] = Math.min(b[2], p[1]); b[3] = Math.max(b[3], p[1]); }
+  const center = q ? [q.reduce((a, p) => a + p[0], 0) / 4, q.reduce((a, p) => a + p[1], 0) / 4] : null;
+  zmap.set({points: LM.xy.pts, bounds: b, poly: q, handles: q, center});
+  zmap.draw();
+}
 
 // ---------------------------------------------------------------- map axis ranges
 // Each map can have fixed axis ranges (Axes button), kept on the server for every computer.
@@ -311,11 +422,13 @@ async function select(name) {
   D.maps = newMapStore();
   addToMaps(D.maps, d.log, d.gaps);
   const s = d.stats, i = d.info;
+  showZone(s.zone);
   $("d-stats").innerHTML = `
     <div class="stat"><div class="label">Duration</div><div class="value">${(i.duration_s ?? 0).toFixed(1)} <small>s</small></div></div>
     <div class="stat"><div class="label">Lost frames</div><div class="value">${s.lost_percent.toFixed(1)}% <small>(${s.lost})</small></div></div>
     <div class="stat"><div class="label">Frames received</div><div class="value">${s.frames}</div></div>
-    <div class="stat"><div class="label">Gaps</div><div class="value">${s.gaps}</div></div>`;
+    <div class="stat"><div class="label">Gaps</div><div class="value">${s.gaps}</div></div>
+    <div class="stat wide"><div class="label">Counted in</div><div class="value" style="font-size:1rem">${zoneText(s.zone)}${s.zone ? ` <small>(whole space: ${s.all.lost_percent.toFixed(1)}% lost, ${s.all.frames} frames)</small>` : ""}</div></div>`;
   detail.rate.o.yRange = [0, d.fps * 1.25];
   D.dirty = true;
 }

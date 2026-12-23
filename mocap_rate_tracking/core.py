@@ -4,6 +4,11 @@ A frame is one row: stamp, receive, x, y, z, qx, qy, qz, qw
   stamp    time Motive took the frame (s, Motive PC clock)
   receive  time this computer got it (s, monotonic clock of this computer)
 A frame is lost when two stamps are more than 1.5 frame periods apart.
+
+Scoring zone: {"quad": [[x, y] x 4], "z": [min, max]} (metres; z optional, null = no limit).
+The quad is a four-sided area on the floor (top view x-y). The numbers of the survey (frames,
+lost frames, gaps) count only frames inside the zone; a gap counts when the frame before it
+or the frame after it is inside. The maps still show every frame.
 """
 import collections
 import ctypes
@@ -18,6 +23,23 @@ RATE_WINDOW = 0.5          # s: the rate is the number of frames received in thi
 HISTORY = 30.0             # s of rate history kept for the live chart
 
 
+def in_zone(zone, x, y, z):
+    """True if the point is inside the scoring zone (no zone: everywhere)."""
+    if not zone:
+        return True
+    lo, hi = zone.get("z") or (None, None)
+    if (lo is not None and z < lo) or (hi is not None and z > hi):
+        return False
+    quad = zone.get("quad")
+    if not quad:
+        return True
+    inside = False   # ray casting: count the edges crossed by a ray from the point to +x
+    for (x1, y1), (x2, y2) in zip(quad, quad[-1:] + quad[:-1]):
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
+
 def colour_of(share):
     return GOOD if share >= 0.95 else LOW if share >= 0.6 else BAD
 
@@ -25,8 +47,9 @@ def colour_of(share):
 class Survey:
     """Frames since the last clear, with lost frames, gaps, point colours and the rate."""
 
-    def __init__(self, fps, history=HISTORY):
+    def __init__(self, fps, history=HISTORY, zone=None):
         self.fps, self.period, self.history = fps, 1.0 / fps, history
+        self.zone = zone or None
         self.epoch = 0
         self.clear()
 
@@ -37,18 +60,25 @@ class Survey:
         self.gaps = []             # [receive, x, y, z, lost frames]: last frame before a gap
         self.rate = collections.deque()   # [time, Hz]
         self.frames = self.lost = 0
+        self.zframes = self.zlost = self.zgaps = 0   # inside the scoring zone
         self.first = self.last = None
         self._recent = collections.deque()
         self._recv = collections.deque()
 
     def add(self, row):
         stamp, recv, x, y, z = row[:5]
+        inside = in_zone(self.zone, x, y, z)
         if self.last is not None:
             gap = stamp - self.last[0]
             if gap > 1.5 * self.period:
                 n = int(round(gap / self.period - 1))
                 self.lost += n
                 self.gaps.append([self.last[1], *self.last[2:5], n])
+                if inside or in_zone(self.zone, *self.last[2:5]):
+                    self.zlost += n
+                    self.zgaps += 1
+        if inside:
+            self.zframes += 1
         self._recent.append(stamp)
         while self._recent and self._recent[0] <= stamp - QUALITY_WINDOW:
             self._recent.popleft()
@@ -60,6 +90,22 @@ class Survey:
         self._recv.append(recv)
         self.frames += 1
         self.last = row
+
+    def set_zone(self, zone):
+        """Change the scoring zone and count the frames of this survey again."""
+        self.zone = zone or None
+        self.zframes = self.zlost = self.zgaps = 0
+        prev = None
+        for row in self.rows:
+            inside = in_zone(self.zone, *row[2:5])
+            if prev is not None:
+                gap = row[0] - prev[0]
+                if gap > 1.5 * self.period and (inside or in_zone(self.zone, *prev[2:5])):
+                    self.zlost += int(round(gap / self.period - 1))
+                    self.zgaps += 1
+            if inside:
+                self.zframes += 1
+            prev = row
 
     def sample_rate(self, now):
         """Add one point to the rate line: frames received in the last RATE_WINDOW s."""
@@ -81,17 +127,21 @@ class Survey:
         return "OK"
 
     def stats(self, now):
-        total = self.frames + self.lost
+        total, ztotal = self.frames + self.lost, self.zframes + self.zlost
         return {"status": self.status(now), "hz": self.rate[-1][1] if self.rate else 0.0,
-                "frames": self.frames, "lost": self.lost,
-                "lost_percent": round(100 * self.lost / total, 1) if total else 0.0,
-                "gaps": len(self.gaps), "last": list(self.last[2:5]) if self.last else None,
+                # frames, lost frames and gaps inside the scoring zone (everywhere without a zone)
+                "frames": self.zframes, "lost": self.zlost,
+                "lost_percent": round(100 * self.zlost / ztotal, 1) if ztotal else 0.0,
+                "gaps": self.zgaps, "zone": self.zone,
+                "all": {"frames": self.frames, "lost": self.lost, "gaps": len(self.gaps),
+                        "lost_percent": round(100 * self.lost / total, 1) if total else 0.0},
+                "last": list(self.last[2:5]) if self.last else None,
                 "since_last": round(now - self.last[1], 2) if self.last else None}
 
 
-def replay(rows, fps, step=0.1):
+def replay(rows, fps, step=0.1, zone=None):
     """Survey of saved frames, on the Motive clock (stamp), with a rate point every step s."""
-    s = Survey(fps, history=float("inf"))
+    s = Survey(fps, history=float("inf"), zone=zone)
     if not rows:
         return s
     t, end, i = rows[0][0], rows[-1][0], 0

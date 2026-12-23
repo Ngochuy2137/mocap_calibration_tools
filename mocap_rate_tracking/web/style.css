@@ -101,6 +101,12 @@ canvas.pan.dragging { cursor: grabbing; }
 .pop-row span { width: 24px; font-weight: 600; }
 .pop-row input { width: 90px; font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; }
 .pop .note { margin: 8px 0 10px; }
+canvas.zmap { height: 300px; margin-bottom: 8px; }
+table.zone { border-collapse: collapse; }
+table.zone th, table.zone td { padding: 3px 6px; text-align: left; font-weight: 600; }
+table.zone input { width: 100px; font: inherit; font-weight: 400; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; }
+.view-only table.zone input { border-color: transparent; background: none; }
+.zstate { color: var(--ink2); font-size: 0.9rem; } .zstate.unsaved { color: #b25e00; font-weight: 600; }
 canvas.map { height: 260px; }
 
 /* ---------- side panel */
