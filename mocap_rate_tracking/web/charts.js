@@ -4,7 +4,8 @@
 "use strict";
 
 const COLORS = {ink: "#191919", ink2: "#5c5c5c", grid: "#e9ebee", axis: "#b9bdc3",
-                good: "#0aac23", low: "#fbb315", bad: "#dc3c3d", blue: "#1f6fd1"};
+                good: "#0aac23", low: "#fbb315", bad: "#dc3c3d", blue: "#1f6fd1",
+                pick: "#8e3fd6"};
 const POINT_COLORS = [COLORS.good, COLORS.low, COLORS.bad];
 
 function niceStep(span, target) {
@@ -59,7 +60,7 @@ class Chart {
   }
 
   // data: {lines: [{pts: [[x, y]], color, width}], dots: [[x, y, color]], points: [[x, y, colourIndex]],
-  //        crosses: [[x, y, size]], ring: [x, y], hline: {y, label}, readout: "text"}
+  //        crosses: [[x, y, size]], ring: [x, y], pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
   set(data) { this.data = data; }
 
   ranges(w, h) {
@@ -266,13 +267,20 @@ class Chart {
       g.fillStyle = COLORS.ink;
       g.beginPath(); g.arc(cx, cy, 3.5, 0, 2 * Math.PI); g.fill();
     }
+    if (d.pick) {   // the frame at the time under the mouse (time charts): a purple dot, on top
+      const cx = X(d.pick[0]), cy = Y(d.pick[1]);
+      g.fillStyle = "#fff";
+      g.beginPath(); g.arc(cx, cy, 8.5, 0, 2 * Math.PI); g.fill();
+      g.fillStyle = COLORS.pick;
+      g.beginPath(); g.arc(cx, cy, 6, 0, 2 * Math.PI); g.fill();
+    }
     if (this.cursor !== null && this.cursor >= x0 && this.cursor <= x1) {
       g.strokeStyle = COLORS.ink; g.lineWidth = 1;
       const px = Math.round(X(this.cursor)) + 0.5;
       g.beginPath(); g.moveTo(px, p.t); g.lineTo(px, p.t + h); g.stroke();
     }
     g.restore();
-    if (this.cursor !== null && d.readout) {
+    if ((this.cursor !== null || d.showReadout) && d.readout) {
       g.font = `14px ${font}`;
       const tw = g.measureText(d.readout).width;
       g.fillStyle = "rgba(255,255,255,0.94)"; g.strokeStyle = COLORS.axis; g.lineWidth = 1;

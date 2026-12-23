@@ -173,6 +173,8 @@ and Clear), then the scoring zone that the numbers count in.
   ring is the body now; it is drawn on top, so old points never hide it (also on the
   scoring-zone map). The blue dashed lines are the scoring zone: the four-sided area on
   the top view, its extent and the z limits on the side views. The legend line under the maps names all marks.
+  When the mouse is on a time chart, each map shows the frame at that time as a purple
+  dot and writes its time and two coordinates at the bottom left ("no frame" if none).
   The **Axes** button of a map sets its axis ranges in metres (from, to; an empty box is
   automatic, **Automatic** clears all four). A map with set ranges shows exactly that range,
   not at 1:1 scale. The ranges are saved on the tool computer in `recordings/map_ranges.json` and are

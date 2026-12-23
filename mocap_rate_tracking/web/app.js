@@ -170,11 +170,19 @@ function drawLive() {
   live.z.set({points: zpts, readout: zr});
   live.rate.cursor = live.z.cursor = L.hover;
   live.rate.draw(); live.z.draw();
-  drawMaps(live, LM, L.log.length ? L.log[L.log.length - 1] : null);
+  drawMaps(live, LM, L.log.length ? L.log[L.log.length - 1] : null, hoverFrame(L.hover, L.log, ref));
   drawZoneMap();
 }
 
-function drawMaps(charts, st, last) {
+// The frame at the time under the mouse on a time chart (t is relative to ref), for the maps.
+// Returns null when the mouse is not on a time chart, {t, row: null} when no frame is that close.
+function hoverFrame(t, log, ref) {
+  if (t === null) return null;
+  return {t, row: nearest(log, ref + t, 0.02)};
+}
+
+const AXIS_NAME = ["t", "x", "y", "z"];
+function drawMaps(charts, st, last, hover) {
   for (const [k, i, j] of MAPS) {
     // the scoring zone: the quad on the top view; on a side view the quad's extent and the z limits
     let poly = null, rect = null;
@@ -189,7 +197,15 @@ function drawMaps(charts, st, last) {
       if (y != null) { b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); } };
     (poly || []).forEach((p) => grow(p[0], p[1]));
     if (rect) { grow(rect[0], rect[2]); grow(rect[1], rect[3]); }
-    charts[k].set({points: st[k].pts, crosses: st[k].cr, bounds: b, ring: last ? [last[i], last[j]] : null, poly, rect});
+    // the time under the mouse on a time chart: its point, and its two coordinates at the bottom left
+    let pick = null, readout = "";
+    if (hover) {
+      const r = hover.row;
+      if (r) pick = [r[i], r[j]];
+      readout = `t ${num(hover.t, 2)} s   ` + (r ? `${AXIS_NAME[i]} ${num(r[i], 2)}  ${AXIS_NAME[j]} ${num(r[j], 2)} m` : "no frame");
+    }
+    charts[k].set({points: st[k].pts, crosses: st[k].cr, bounds: b, ring: last ? [last[i], last[j]] : null, poly, rect,
+                   pick, readout, showReadout: !!hover});
     charts[k].draw();
   }
 }
@@ -450,7 +466,7 @@ function drawDetail() {
   detail.z.set({points: zpts, readout: zr});
   detail.rate.cursor = detail.z.cursor = D.hover;
   detail.rate.draw(); detail.z.draw();
-  drawMaps(detail, D.maps, null);
+  drawMaps(detail, D.maps, null, hoverFrame(D.hover, d.log, t0));
 }
 
 $("btn-rename").onclick = async () => {

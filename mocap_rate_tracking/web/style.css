@@ -1,5 +1,6 @@
 /* mocap_rate_tracking web page. Light theme, system font, one accent colour. */
 :root {
+  --pick: #8e3fd6;
   --bg: #f4f5f7;
   --card: #ffffff;
   --ink: #191919;
