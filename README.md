@@ -148,6 +148,12 @@ it only from the mocap network, for example
 
 ### 3.3. Read the page
 
+The Live tab after a throw of the box. The rate line stays near 120 Hz, and the path of
+the throw is green. The red crosses mark the gaps, near the throw point at the edge of the
+scoring zone.
+
+![Live tab of the mocap_rate_tracking page after one throw](docs/images/mocap_rate_web_live.webp)
+
 **Live** tab:
 
 - **Status (top bar):** `OK`, `LOW RATE` (under 95% of the frame rate) or `NO DATA` (no
