@@ -161,13 +161,14 @@ scoring zone.
 - **Frames received per second:** a 30 s window, one dot per sample (10 per second). Each
   dot counts the frames received in the 0.2 s around it (24 frames at 120 Hz; each lost
   frame lowers the dot by 5 Hz), so a drop sits where the frames were lost (at the red
-  lines of the maps), and the line ends 0.1 s before now. The dots
+  hollow points of the maps), and the line ends 0.1 s before now. The dots
   should stay on the dashed line (the Motive frame rate). A drop means Motive lost the
-  body; red dots mean no frames at all (0 Hz). The status and the Rate number use the last
-  0.5 s, so they show the newest state.
-- **Height z of the body:** on the same time axis, one point per frame. A green point
-  came on time; a red point is the first frame after lost frames. A hole is a time with
-  no frames.
+  body. Dot colours (legend under the chart): blue, the body was inside the scoring zone;
+  gray, it was outside; red, no frames at all (0 Hz). The status and the Rate number use
+  the last 0.5 s, so they show the newest state.
+- **Height z of the body:** on the same time axis, one point per frame. A green point is a
+  frame received; a red hollow point is a lost frame, estimated (see the maps). A hole is a
+  gap of more than 0.5 s.
 - **Mouse on a time chart:** a vertical line marks that time on both charts, and the
   lower left corner shows the rate and the height at that time.
 - **Drag a time chart left or right** to look at older data (up to 1 hour back). This
@@ -178,10 +179,13 @@ body went (three maps) with one legend line under them. Right: the survey (numbe
 and Clear), then the scoring zone that the numbers count in.
 
 - **Three small maps** (top view x-y, side views y-z and x-z, 1:1 scale; each axis is named):
-  where the body went since the last clear, one point per frame. Green points came on time.
-  A gap (lost frames) is a red line from the last position seen before it to the first
-  position after it; that first point is red. A red cross also marks the last position
-  before a gap; a bigger cross is a longer gap. The black dot in a small
+  where the body went since the last clear, one point per frame. Green points are frames
+  received. For a gap (lost frames) of at most 0.5 s, each lost frame is a red hollow point,
+  estimated on a straight line between the frames before and after the gap. A longer gap
+  is a dashed red line between them, without points. A red cross marks the last position
+  before a gap; a bigger cross is a longer gap. **Zoom:** scroll on a map to zoom around the
+  mouse, drag to move it; **Reset view** (above the map, shown when it is zoomed) or a
+  double-click goes back to the automatic view. Zoom is only in that browser. The black dot in a small
   ring is the body now; it is drawn on top, so old points never hide it (also on the
   scoring-zone map). The blue dashed lines are the scoring zone: the four-sided area on
   the top view, its extent and the z limits on the side views. The legend line under the
@@ -217,8 +221,8 @@ and Clear), then the scoring zone that the numbers count in.
   shows the numbers of the whole space.
 
 Walk slowly with the rigid body through the whole area you need, at every height you need
-(for a thrown box: also low, near the floor, where it is caught). Areas with red lines,
-red points and crosses are covered badly: turn or move cameras toward them, or add markers to
+(for a thrown box: also low, near the floor, where it is caught). Areas with red hollow
+points, dashed red lines and crosses are covered badly: turn or move cameras toward them, or add markers to
 the body, then press Clear and walk the area again.
 
 Lost frames are found from the Motive frame times, so they show what Motive did not send.
@@ -234,7 +238,12 @@ computers have only Download CSV.
 Each save is a folder `recordings/saves/<name>/` (not in git):
 
 - `data.csv`: one row per frame: `stamp` (time Motive took the frame, Motive PC clock),
-  `receive` (time this computer got it), `x, y, z` (m), `qx, qy, qz, qw` (orientation);
+  `receive` (time this computer got it), `x, y, z` (m), `qx, qy, qz, qw` (orientation),
+  `interpolated`: `0` for a frame from Motive, `1` for a lost frame estimated on a straight
+  line between the frames around a gap of at most 0.5 s (the quaternion is normalised).
+  Use only rows with `interpolated` = 0 when you need measured data. Files saved before
+  24/12/2026 have no `interpolated` column: all their rows are frames from Motive.
+  Frames, lost frames and `info.json` count only frames from Motive;
 - `info.json`: save time, frames, lost frames, lost percent, duration (s);
 - `window.png`: only in saves made by the old window version.
 

@@ -94,7 +94,15 @@ canvas.pan.dragging { cursor: grabbing; }
 .paused[hidden] { display: none; }
 .paused-text { color: var(--ink2); font-size: 0.9rem; }
 .btn.small { min-height: 36px; padding: 4px 14px; }
-.card-head .axes { margin-left: auto; min-height: 30px; padding: 2px 12px; }
+.card-head .axes, .card-head .reset-view { margin-left: auto; min-height: 30px; padding: 2px 12px; }
+.card-head .reset-view:not([hidden]) + .axes { margin-left: 0; }
+/* map cards: the title and the two buttons stay on one line; a long title is cut with "…" */
+.maps .card-head { flex-wrap: nowrap; gap: 6px; }
+.maps .card-head h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.maps .card-head .btn { flex: none; padding: 2px 9px; }
+canvas.map:not(.zmap) { cursor: grab; }
+canvas.map:not(.zmap).dragging { cursor: grabbing; }
+.rate-legend { margin-top: 8px; }
 /* the axis range form of a map (Axes button) */
 .pop { position: absolute; z-index: 20; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
        box-shadow: 0 6px 24px rgba(0,0,0,.14); padding: 14px 16px; width: 380px; }
@@ -134,7 +142,8 @@ canvas.map { height: 260px; }
 .sym { width: 16px; text-align: center; flex: none; }
 .sym.dot::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .sym.cross { color: var(--bad); font-weight: 700; }
-.sym.gapline::before { content: ""; display: inline-block; width: 16px; border-top: 3px solid var(--bad); border-radius: 2px; vertical-align: middle; }
+.sym.gapline::before { content: ""; display: inline-block; width: 16px; border-top: 3px dashed var(--bad); vertical-align: middle; }
+.sym.hollow::before { content: ""; display: inline-block; width: 7px; height: 7px; border: 1.5px solid var(--c); vertical-align: middle; }
 .sym.ring::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink);
   background: radial-gradient(circle, var(--ink) 0 2.5px, #fff 3px); }
 .note { color: var(--ink2); font-size: 0.9rem; margin: 10px 0 0; }

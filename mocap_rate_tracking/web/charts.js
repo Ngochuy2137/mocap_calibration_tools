@@ -27,13 +27,17 @@ class Chart {
   // opts: {equal: bool (1:1 scale, for maps), xRange: [a, b] fixed, yMin, yMinSpan,
   //        xLabel, yLabel, onHover(x or null), fixed: [xmin, xmax, ymin, ymax] set by the user
   //        (null = automatic; a map with all four set shows exactly that range),
-  //        onPan(phase, dx): mouse drag; phase "move" (dx in x units since the press) or "end"}
+  //        onPan(phase, dx): mouse drag; phase "move" (dx in x units since the press) or "end",
+//        zoom: maps only: mouse wheel zooms around the mouse, drag moves, double-click goes back
+//        to the automatic view; onView(zoomed) is called after each change}
   constructor(canvas, opts) {
     this.c = canvas;
     this.o = Object.assign({yMinSpan: 0.5}, opts || {});
     this.data = {};
     this.cursor = null;
     this.pad = {l: this.o.yLabel ? 74 : 56, r: 14, t: 10, b: this.o.xLabel ? 44 : 26};
+    this.view = null;   // zoomed view {cx, cy, k}: centre (m) and metres per pixel; null = automatic
+    if (this.o.zoom) this.addZoom(canvas);
     if (this.o.onHover) {
       canvas.addEventListener("mousemove", (e) => {
         const r = canvas.getBoundingClientRect();
@@ -62,13 +66,57 @@ class Chart {
     }
   }
 
+  addZoom(canvas) {
+    const changed = () => { if (this.o.onView) this.o.onView(!!this.view); };
+    const current = () => {   // the shown view as {cx, cy, k}, to start a zoom or a move from it
+      const [x0, x1, y0, y1] = this.r;
+      return this.view || {cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: 1 / this.sx};
+    };
+    canvas.addEventListener("wheel", (e) => {
+      if (!this.sx) return;
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect(), v = current();
+      const mx = this.x0 + (e.clientX - r.left - this.pad.l) / this.sx;
+      const my = this.y0 + (this.pad.t + this.ph - (e.clientY - r.top)) / this.sy;
+      const f = Math.exp(Math.max(-0.5, Math.min(0.5, e.deltaY * 0.0015)));   // > 1 zooms out
+      this.view = {cx: mx - (mx - v.cx) * f, cy: my - (my - v.cy) * f, k: Math.max(1e-4, Math.min(1, v.k * f))};
+      changed();
+    }, {passive: false});
+    let from = null;
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || !this.sx) return;
+      from = {x: e.clientX, y: e.clientY, v: current()};
+      e.preventDefault();
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!from) return;
+      const dx = e.clientX - from.x, dy = e.clientY - from.y;
+      if (!this.view && Math.hypot(dx, dy) < 4) return;   // a plain click does not move the map
+      canvas.classList.add("dragging");
+      this.view = {cx: from.v.cx - dx * from.v.k, cy: from.v.cy + dy * from.v.k, k: from.v.k};
+      changed();
+    });
+    window.addEventListener("mouseup", () => { from = null; canvas.classList.remove("dragging"); });
+    canvas.addEventListener("dblclick", () => this.resetView());
+  }
+
+  resetView() {
+    this.view = null;
+    if (this.o.onView) this.o.onView(false);
+  }
+
   // data: {lines: [{pts: [[x, y]], color, width}], dots: [[x, y, color]], points: [[x, y, colourIndex]],
-  //        crosses: [[x, y, size]], gapLines: [[[x, y], [x, y]]] (red, above the points), underPoints: [[x, y]], ring: [x, y], ringColor, pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
+  //        points: a 4th value 1 draws the point hollow (estimated, for a lost frame),
+//        crosses: [[x, y, size]], gapLines: [[[x, y], [x, y]]] (dashed red, above the points), underPoints: [[x, y]], ring: [x, y], ringColor, pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
   set(data) { this.data = data; }
 
   ranges(w, h) {
     const d = this.data;
     if (this.o.frozen) return this.o.frozen;   // kept while a corner of the zone is dragged
+    if (this.view) {   // zoomed or moved by the user (maps)
+      const {cx, cy, k} = this.view;
+      return [cx - (k * w) / 2, cx + (k * w) / 2, cy - (k * h) / 2, cy + (k * h) / 2];
+    }
     if (d.bounds) {   // [xmin, xmax, ymin, ymax] given by the caller: no scan of all points
       let [x0, x1, y0, y1] = d.bounds;
       if (!isFinite(x0)) { x0 = 0; x1 = 1; y0 = 0; y1 = 1; }
@@ -212,10 +260,12 @@ class Chart {
         lg.setTransform(dpr, 0, 0, dpr, 0, 0);
         let ci = -1;
         if (style) lg.fillStyle = style;
+        lg.lineWidth = 1.3;
         for (let k = ly.drawn; k < list.length; k++) {
           const q = list[k];
-          if (!style && q[2] !== ci) { ci = q[2]; lg.fillStyle = POINT_COLORS[ci]; }
-          lg.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
+          if (!style && q[2] !== ci) { ci = q[2]; lg.fillStyle = lg.strokeStyle = POINT_COLORS[ci]; }
+          if (q[3]) lg.strokeRect(X(q[0]) - r - 0.5, Y(q[1]) - r - 0.5, 2 * r + 1, 2 * r + 1);   // estimated: hollow
+          else lg.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
         }
         ly.drawn = list.length;
         if (list.length) g.drawImage(ly.cv, 0, 0);
@@ -224,16 +274,21 @@ class Chart {
     } else {
       g.fillStyle = PAUSED_COLOR;
       for (const q of under) g.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
+      g.lineWidth = 1.3;
       for (const ci of [3, 0, 1, 2]) {   // outside the zone first, then good; bad last (on top)
-        g.fillStyle = POINT_COLORS[ci];
-        for (const q of pts) if (q[2] === ci) g.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
+        g.fillStyle = g.strokeStyle = POINT_COLORS[ci];
+        for (const q of pts) {
+          if (q[2] !== ci) continue;
+          if (q[3]) g.strokeRect(X(q[0]) - r - 0.5, Y(q[1]) - r - 0.5, 2 * r + 1, 2 * r + 1);   // estimated: hollow
+          else g.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
+        }
       }
     }
-    g.strokeStyle = COLORS.bad; g.lineWidth = 2.5; g.lineCap = "round";
+    g.strokeStyle = COLORS.bad; g.lineWidth = 2.5; g.setLineDash([6, 4]);
     g.beginPath();
     for (const [a, b] of d.gapLines || []) { g.moveTo(X(a[0]), Y(a[1])); g.lineTo(X(b[0]), Y(b[1])); }
     g.stroke();
-    g.lineWidth = 2; g.lineCap = "butt";
+    g.setLineDash([]); g.lineWidth = 2;
     for (const q of d.crosses || []) {
       const s = 4 + Math.min(q[2], 100) * 0.08, cx = X(q[0]), cy = Y(q[1]);
       g.beginPath(); g.moveTo(cx - s, cy - s); g.lineTo(cx + s, cy + s); g.moveTo(cx - s, cy + s); g.lineTo(cx + s, cy - s); g.stroke();
@@ -304,9 +359,14 @@ class Chart {
   }
 }
 
-// The rate samples as dots, not joined by lines: red where no frame came (rate 0), blue elsewhere.
-function rateDots(pts) {
-  return pts.map((q) => [q[0], q[1], q[1] <= 0 ? COLORS.bad : COLORS.blue]);
+// The rate samples as dots, not joined by lines: red where no frame came (rate 0); gray when the
+// body was outside the scoring zone at that time (zpts: [t, z, colourIndex], 3 = outside); else blue.
+function rateDots(pts, zpts) {
+  return pts.map((q) => {
+    if (q[1] <= 0) return [q[0], q[1], COLORS.bad];
+    const f = zpts ? nearest(zpts, q[0], 0.15) : null;
+    return [q[0], q[1], f && f[2] === 3 ? POINT_COLORS[3] : COLORS.blue];
+  });
 }
 
 // Index of the first item of pts (sorted by q[0]) with q[0] >= x.

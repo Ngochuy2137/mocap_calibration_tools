@@ -89,7 +89,8 @@ function inZone(zone, x, y, z) {
   }
   return inside;
 }
-// Colour index of a frame [t, x, y, z, colour]: gray (3) outside the scoring zone.
+const MAX_FILL = 0.5;   // s: as in core.py, shorter gaps are filled with estimated points
+// Colour index of a row [t, x, y, z, colour, interpolated]: gray (3) outside the scoring zone.
 const colourOf = (q) => (inZone(ZONE, q[1], q[2], q[3]) ? q[4] : 3);
 
 // "Pause map points": frames inside a paused time span are drawn faded gray, below the others.
@@ -123,21 +124,28 @@ function addToMaps(st, log, gaps, pauses) {
       if (x < b[0]) b[0] = x; if (x > b[1]) b[1] = x;
       if (y < b[2]) b[2] = y; if (y > b[3]) b[3] = y;
     };
-    for (const q of log) { m.pts.push([q[i], q[j], colourOf(q)]); grow(q[i], q[j]); }
+    for (const q of log) { m.pts.push([q[i], q[j], colourOf(q), q[5] || 0]); grow(q[i], q[j]); }
     for (const q of held) { m.up.push([q[i], q[j]]); grow(q[i], q[j]); }
-    for (const q of gaps) {   // [t, x, y, z, lost, x2, y2, z2]: a red line across the gap
+    for (const q of gaps) {   // [t, x, y, z, lost, x2, y2, z2]
       m.cr.push([q[i], q[j], q[4]]); grow(q[i], q[j]);
-      if (q.length > 7) m.gl.push([[q[i], q[j]], [q[i + 4], q[j + 4]]]);
+      // a gap longer than MAX_FILL (core.py) has no estimated points: a dashed red line across it
+      if (q.length > 7 && (q[4] + 1) / L.fps > MAX_FILL + 1e-9) m.gl.push([[q[i], q[j]], [q[i + 4], q[j + 4]]]);
     }
   }
 }
 let LM = newMapStore();
+// A map zoomed or moved with the mouse shows its "Reset view" button (sec: "live" or "saved").
+const onView = (sec, k) => (zoomed) => {
+  $(sec).querySelector(`button.reset-view[data-map="${k}"]`).hidden = !zoomed;
+  D.dirty = true;
+};
+const mapOpts = (sec, k, xl, yl) => ({equal: true, cachePoints: true, zoom: true, onView: onView(sec, k), xLabel: xl, yLabel: yl});
 const live = {
   rate: new Chart($("c-rate"), {xRange: [-30, 0], onHover: hoverLive, onPan: panLive}),
   z: new Chart($("c-z"), {xRange: [-30, 0], yMin: 0, yMaxAtLeast: 2, xLabel: "time (s, 0 = now)", onHover: hoverLive, onPan: panLive}),
-  xy: new Chart($("c-xy"), {equal: true, cachePoints: true, xLabel: "x (m)", yLabel: "y (m)"}),
-  yz: new Chart($("c-yz"), {equal: true, cachePoints: true, xLabel: "y (m)", yLabel: "z (m)"}),
-  xz: new Chart($("c-xz"), {equal: true, cachePoints: true, xLabel: "x (m)", yLabel: "z (m)"}),
+  xy: new Chart($("c-xy"), mapOpts("live", "xy", "x (m)", "y (m)")),
+  yz: new Chart($("c-yz"), mapOpts("live", "yz", "y (m)", "z (m)")),
+  xz: new Chart($("c-xz"), mapOpts("live", "xz", "x (m)", "z (m)")),
 };
 
 async function connect() {
@@ -194,7 +202,8 @@ function timeReadouts(t, rate, zpts) {
   const r = nearest(rate, t, 0.3);
   const z = nearest(zpts, t, 0.02);
   const ts = `t ${num(t, 2)} s`;
-  return [`${ts}   rate ${r ? r[1].toFixed(1) + " Hz" : "no data"}`, `${ts}   z ${z ? num(z[1], 2) + " m" : "no frame"}`];
+  return [`${ts}   rate ${r ? r[1].toFixed(1) + " Hz" : "no data"}`,
+          `${ts}   z ${z ? num(z[1], 2) + " m" + (z[3] ? " (estimated)" : "") : "no frame"}`];
 }
 
 function drawLive() {
@@ -210,10 +219,10 @@ function drawLive() {
   }
   for (let i = firstAtOrAfter(L.log, a0); i < L.log.length && L.log[i][0] <= a1; i++) {
     const p = L.log[i];
-    zpts.push([p[0] - ref, p[3], colourOf(p)]);
+    zpts.push([p[0] - ref, p[3], colourOf(p), p[5] || 0]);
   }
   const [rr, zr] = timeReadouts(L.hover, rate, zpts);
-  live.rate.set({dots: rateDots(rate), hline: {y: L.fps, label: `expected ${L.fps} Hz`}, readout: rr});
+  live.rate.set({dots: rateDots(rate, zpts), hline: {y: L.fps, label: `expected ${L.fps} Hz`}, readout: rr});
   live.z.set({points: zpts, readout: zr});
   live.rate.cursor = live.z.cursor = L.hover;
   live.rate.draw(); live.z.draw();
@@ -249,7 +258,7 @@ function drawMaps(charts, st, last, hover) {
     if (hover) {
       const r = hover.row;
       if (r) pick = [r[i], r[j]];
-      readout = `t ${num(hover.t, 2)} s   ` + (r ? `${AXIS_NAME[i]} ${num(r[i], 2)}  ${AXIS_NAME[j]} ${num(r[j], 2)} m` : "no frame");
+      readout = `t ${num(hover.t, 2)} s   ` + (r ? `${AXIS_NAME[i]} ${num(r[i], 2)}  ${AXIS_NAME[j]} ${num(r[j], 2)} m` + (r[5] ? " (estimated)" : "") : "no frame");
     }
     charts[k].set({points: st[k].pts, underPoints: st[k].up, crosses: st[k].cr, gapLines: st[k].gl, bounds: b, ring: last ? [last[i], last[j]] : null, poly, rect,
                    ringColor: last && !inZone(ZONE, last[1], last[2], last[3]) ? POINT_COLORS[3] : null,
@@ -449,9 +458,9 @@ function hoverDetail(t) { D.hover = t; D.dirty = true; }
 const detail = {
   rate: new Chart($("d-rate"), {onHover: hoverDetail, yMin: 0}),
   z: new Chart($("d-z"), {yMin: 0, yMaxAtLeast: 2, xLabel: "time from the start (s)", onHover: hoverDetail}),
-  xy: new Chart($("d-xy"), {equal: true, cachePoints: true, xLabel: "x (m)", yLabel: "y (m)"}),
-  yz: new Chart($("d-yz"), {equal: true, cachePoints: true, xLabel: "y (m)", yLabel: "z (m)"}),
-  xz: new Chart($("d-xz"), {equal: true, cachePoints: true, xLabel: "x (m)", yLabel: "z (m)"}),
+  xy: new Chart($("d-xy"), mapOpts("saved", "xy", "x (m)", "y (m)")),
+  yz: new Chart($("d-yz"), mapOpts("saved", "yz", "y (m)", "z (m)")),
+  xz: new Chart($("d-xz"), mapOpts("saved", "xz", "x (m)", "z (m)")),
 };
 
 async function loadSaves() {
@@ -512,9 +521,9 @@ function drawDetail() {
   const t0 = d.t0, end = d.log.length ? d.log[d.log.length - 1][0] - t0 : 1;
   detail.rate.o.xRange = detail.z.o.xRange = [0, Math.max(end, 0.5)];
   const rate = d.rate.map((p) => [p[0] - t0, p[1]]);
-  const zpts = d.log.map((p) => [p[0] - t0, p[3], colourOf(p)]);
+  const zpts = d.log.map((p) => [p[0] - t0, p[3], colourOf(p), p[5] || 0]);
   const [rr, zr] = timeReadouts(D.hover, rate, zpts);
-  detail.rate.set({dots: rateDots(rate), hline: {y: d.fps, label: `expected ${d.fps} Hz`}, readout: rr});
+  detail.rate.set({dots: rateDots(rate, zpts), hline: {y: d.fps, label: `expected ${d.fps} Hz`}, readout: rr});
   detail.z.set({points: zpts, readout: zr});
   detail.rate.cursor = detail.z.cursor = D.hover;
   detail.rate.draw(); detail.z.draw();
@@ -538,6 +547,10 @@ $("btn-delete").onclick = async () => {
 };
 
 window.addEventListener("resize", () => { D.dirty = true; });
+// "Reset view": back to the automatic view (or the Axes ranges) of that map.
+for (const b of document.querySelectorAll("button.reset-view")) {
+  b.onclick = () => (b.closest("#saved") ? detail : live)[b.dataset.map].resetView();
+}
 showTab();
 connect();
 loop();

@@ -1,5 +1,7 @@
 """Saved surveys: one folder per save, recordings/saves/<name>/ with
-- data.csv: the frames (stamp, receive, x, y, z, qx, qy, qz, qw);
+- data.csv: one row per frame (stamp, receive, x, y, z, qx, qy, qz, qw, interpolated);
+  interpolated = 1 marks an estimated row for a lost frame (see core.py), 0 a frame from Motive.
+  Files from before 24/12/2026 have no interpolated column (all rows are frames);
 - info.json: save time, frames, lost frames, lost percent, duration;
 - window.png (only in saves made by the old window version): a picture of the window.
 """
@@ -9,7 +11,7 @@ import re
 import shutil
 from pathlib import Path
 
-HEADER = "stamp,receive,x,y,z,qx,qy,qz,qw\n"
+HEADER = "stamp,receive,x,y,z,qx,qy,qz,qw,interpolated\n"
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")   # allowed folder names
 
 
@@ -32,7 +34,7 @@ def new_save(saves_dir, rows, frames, lost, name=None):
     with open(folder / "data.csv", "w") as f:
         f.write(HEADER)
         for r in rows:
-            f.write(",".join(f"{v:.6f}" for v in r) + "\n")
+            f.write(",".join(f"{v:.6f}" for v in r[:9]) + f",{int(r[9]) if len(r) > 9 else 0}\n")
     info = {"saved": datetime.datetime.now().isoformat(timespec="seconds"), "frames": frames, "lost": lost,
             "lost_percent": round(100 * lost / (frames + lost), 1) if frames + lost else 0.0,
             "duration_s": round(rows[-1][0] - rows[0][0], 2) if rows else 0.0}
@@ -68,6 +70,8 @@ def folder_of(saves_dir, name):
 
 
 def load_rows(folder):
+    """The frames from Motive of a save (9 values each). Estimated rows are left out: core.replay
+    makes them again from the frames, in the same way."""
     rows = []
     with open(folder / "data.csv") as f:
         next(f, None)
@@ -76,8 +80,10 @@ def load_rows(folder):
                 row = tuple(float(v) for v in line.split(","))
             except ValueError:
                 continue
-            if len(row) == 9:
-                rows.append(row)
+            if len(row) == 10 and row[9]:   # estimated row
+                continue
+            if len(row) in (9, 10):
+                rows.append(row[:9])
     return rows
 
 

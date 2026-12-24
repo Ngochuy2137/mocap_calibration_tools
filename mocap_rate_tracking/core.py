@@ -4,8 +4,11 @@ A frame is one row: stamp, receive, x, y, z, qx, qy, qz, qw
   stamp    time Motive took the frame (s, Motive PC clock)
   receive  time this computer got it (s, monotonic clock of this computer)
 A frame is lost when two stamps are more than 1.5 frame periods apart. The time between
-those two frames is a gap: the maps draw it as a red line from the last frame before it to
-the first frame after it, and that first frame is a red point. Other points are green.
+those two frames is a gap. For a gap of at most MAX_FILL s, one estimated row is added per
+lost frame: its stamp, receive time and pose lie on a straight line between the frames
+around the gap (rows get a 10th value, interpolated: 0 = frame from Motive, 1 = estimated).
+The maps draw estimated points red and hollow. A longer gap gets no estimated rows: the
+maps draw it as a dashed red line. Estimated rows never count as frames received.
 
 Scoring zone: {"quad": [[x, y] x 4], "z": [min, max]} (metres; z optional, null = no limit).
 The quad is a four-sided area on the floor (top view x-y). The numbers of the survey (frames,
@@ -19,7 +22,8 @@ import subprocess
 import threading
 import time
 
-GOOD, BAD = 0, 2           # colour of a point: green, or red if frames were lost just before it
+GOOD, BAD = 0, 2           # colour of a point: green (frame from Motive) or red (estimated)
+MAX_FILL = 0.5             # s: gaps up to this long are filled with estimated rows
 RATE_WINDOW = 0.2          # s: a point of the rate line is the frames received in this window,
                            # drawn at the middle of the window (so a drop shows where frames were lost)
 STATUS_WINDOW = 0.5        # s: the status and the Rate number use the frames of the last 0.5 s
@@ -54,8 +58,8 @@ class Survey:
 
     def clear(self):
         self.epoch += 1            # clients reload everything when this changes
-        self.rows = []             # raw frames, for saving
-        self.log = []              # [receive, x, y, z, colour] per frame
+        self.rows = []             # frames and estimated rows (10 values, last = interpolated)
+        self.log = []              # [receive, x, y, z, colour, interpolated] per row
         # [receive, x, y, z, lost frames, x2, y2, z2] per gap: the last frame before it (receive,
         # x, y, z) and the first frame after it (x2, y2, z2)
         self.gaps = []
@@ -76,17 +80,33 @@ class Survey:
                 n = int(round(gap / self.period - 1))
                 self.lost += n
                 self.gaps.append([self.last[1], *self.last[2:5], n, x, y, z])
-                colour = BAD
+                if gap <= MAX_FILL + 1e-9:
+                    self._fill(self.last, row, n)
                 if inside or in_zone(self.zone, *self.last[2:5]):
                     self.zlost += n
                     self.zgaps += 1
         if inside:
             self.zframes += 1
-        self.log.append([recv, x, y, z, colour])
-        self.rows.append(row)
+        self.log.append([recv, x, y, z, GOOD, 0])
+        self.rows.append((*row[:9], 0))
         self._recv.append(recv)
         self.frames += 1
         self.last = row
+
+    def _fill(self, a, b, n):
+        """Add n estimated rows between frames a and b: each value on a straight line between
+        them (the quaternion is normalised, and turned to the same side as a's first)."""
+        qa, qb = a[5:9], b[5:9]
+        if sum(u * v for u, v in zip(qa, qb)) < 0:
+            qb = [-v for v in qb]
+        for k in range(1, n + 1):
+            f = k / (n + 1)
+            v = [a[i] + f * (b[i] - a[i]) for i in range(5)]
+            q = [u + f * (w - u) for u, w in zip(qa, qb)]
+            m = sum(c * c for c in q) ** 0.5 or 1.0
+            row = (*v, *[c / m for c in q], 1)
+            self.rows.append(row)
+            self.log.append([row[1], row[2], row[3], row[4], BAD, 1])
 
     def set_zone(self, zone):
         """Change the scoring zone and count the frames of this survey again."""
@@ -94,6 +114,8 @@ class Survey:
         self.zframes = self.zlost = self.zgaps = 0
         prev = None
         for row in self.rows:
+            if row[9]:   # estimated rows are not frames
+                continue
             inside = in_zone(self.zone, *row[2:5])
             if prev is not None:
                 gap = row[0] - prev[0]
