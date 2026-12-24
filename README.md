@@ -3,6 +3,14 @@
 Tools to check and tune an OptiTrack Motive motion capture (mocap) setup. They read the
 VRPN stream of Motive directly, so they need no ROS.
 
+**What it is for.** Move a tracked object through the zone where you need good tracking.
+The web page shows two problems: signal gaps (frames that Motive did not send) and drops in
+the frame rate (the ideal rate is 120 Hz). Every frame is a point on maps of the zone: a
+green point means the tracking there is good, a red point is a lost frame. You then adjust
+the camera positions and angles where the maps show problems. Each survey can be saved
+and viewed again later. A picture of the page is in
+[3.3. Read the page](#33-read-the-page).
+
 ## Table of contents
 
 - [1. Tools](#1-tools)
