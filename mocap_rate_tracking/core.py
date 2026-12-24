@@ -6,7 +6,8 @@ A frame is one row: stamp, receive, x, y, z, qx, qy, qz, qw
 A frame is lost when two stamps are more than 1.5 frame periods apart. The time between
 those two frames is a gap. For a gap of at most MAX_FILL s, one estimated row is added per
 lost frame: its stamp, receive time and pose lie on a straight line between the frames
-around the gap (rows get a 10th value, interpolated: 0 = frame from Motive, 1 = estimated).
+around the gap (rows get a 10th value, interpolated: 0 = frame from Motive, 1 = estimated,
+and an 11th, the Start / Pause flag below).
 The maps draw estimated points red and hollow. A longer gap gets no estimated rows: the
 maps draw it as a dashed red line. Estimated rows never count as frames received.
 
@@ -15,15 +16,16 @@ but it reached this computer more than 1.5 periods after the frame before it. It
 that receive gap minus the stamp gap. Late frames come from the network (for example Wi-Fi),
 not from the cameras.
 
-Pause scoring: while paused, frames are not added to the survey (no map point, not counted,
-not saved); only the rate line and the status still use them. The first frame after a resume
-starts again without a gap, so the paused time never counts as lost frames. Its stamp is kept
-in breaks (and in a save), so set_zone and replay do the same.
+Start / Pause: a frame is scored (counted in the numbers) only while started and inside the
+scoring zone. Frames that are not scored are still kept, drawn gray and saved, with a flag
+(FLAG_OFF, FLAG_ON, FLAG_RESTART = first frame after a Start). The paused time never counts
+as lost frames.
 
 Scoring zone: {"quad": [[x, y] x 4], "z": [min, max]} (metres; z optional, null = no limit).
-The quad is a four-sided area on the floor (top view x-y). The numbers of the survey (frames,
+The quad is a four-sided area on the floor (top view x-y). The numbers of the session (frames,
 lost frames, gaps, late frames) count only frames inside the zone; a gap counts when the frame before it
-or the frame after it is inside. The maps still show every frame.
+or the frame after it is inside. With zone_only off, the zone is kept but not used (every
+started frame is scored). The maps still show every frame.
 """
 import collections
 import ctypes
@@ -38,6 +40,7 @@ RATE_WINDOW = 0.2          # s: a point of the rate line is the frames received 
                            # drawn at the middle of the window (so a drop shows where frames were lost)
 STATUS_WINDOW = 0.5        # s: the status and the Rate number use the frames of the last 0.5 s
 HISTORY = 30.0             # s of rate history kept for the live chart
+FLAG_OFF, FLAG_ON, FLAG_RESTART = 0, 1, 2   # per frame: paused, started, first frame after a Start
 
 
 def in_zone(zone, x, y, z):
@@ -66,93 +69,107 @@ def late_delay(a, b, period):
     return max(recv_gap - (b[0] - a[0]), 0.0)
 
 
-class Survey:
-    """Frames since the last clear, with lost frames, gaps, point colours and the rate."""
+class Session:
+    """Frames since the last clear (one session), with lost and late frames, gaps and the rate.
 
-    def __init__(self, fps, history=HISTORY, zone=None):
+    Start / Pause: a frame is scored only while started and (with zone_only) inside the zone.
+    Every frame is kept, scored or not, with a flag (row[10], see FLAG_*), so the maps can draw
+    the frames that are not scored gray and a save gives the same numbers. A gap counts only
+    between two started frames with no Start in between, so the paused time is never lost
+    frames. The zone and zone_only belong to the session: they can change only before the first
+    Start of the session (set_zone)."""
+
+    def __init__(self, fps, history=HISTORY, zone=None, zone_only=True):
         self.fps, self.period, self.history = fps, 1.0 / fps, history
-        self.zone = zone or None
+        self.zone, self.zone_only = zone or None, bool(zone_only)
         self.epoch = 0
-        self.paused = False        # pause scoring (kept across clear)
+        self.started = False       # Start / Pause (kept across clear)
         self.clear()
 
     def clear(self):
         self.epoch += 1            # clients reload everything when this changes
-        self.rows = []             # frames and estimated rows (10 values, last = interpolated)
-        self.log = []              # [receive, x, y, z, colour, interpolated] per row
-        # [receive, x, y, z, lost frames, x2, y2, z2] per gap: the last frame before it (receive,
-        # x, y, z) and the first frame after it (x2, y2, z2)
+        self.rows = []             # 11 values: frame (9), interpolated, flag (FLAG_*)
+        self.log = []              # [receive, x, y, z, colour, interpolated, scored] per row
+        # [receive, x, y, z, lost frames, x2, y2, z2, scored] per gap: the last frame before it
+        # (receive, x, y, z) and the first frame after it (x2, y2, z2)
         self.gaps = []
         self.rate = collections.deque()   # [time, Hz]
-        self.frames = self.lost = 0
-        self.zframes = self.zlost = self.zgaps = 0   # inside the scoring zone
-        self.late = self.zlate = 0                   # late frames: everywhere, inside the zone
+        self.frames = self.lost = 0       # started frames, everywhere ("all" in stats)
+        self.zframes = self.zlost = self.zgaps = 0   # scored: started and inside the zone
+        self.late = self.zlate = 0
         self.late_max = self.zlate_max = 0.0         # longest delay of a late frame (s)
-        self.last = None           # last frame added to the survey
-        self.seen = None           # last frame received, also while paused (status, position)
-        self.breaks = []           # stamps of the first frame after each resume
-        self._resume = self._break = False
+        self.ever_started = self.started             # the zone is fixed after the first Start
+        self.last = None           # last frame added: (row, receive time, flag, inside)
+        self.seen = None           # last frame received (status, position)
+        self._fresh = self.started  # the next frame is the first one after a Start
         self.hz = 0.0              # rate of the last STATUS_WINDOW s
         self._recv = collections.deque()
 
-    def add(self, row, recv=None):
+    def inside(self, x, y, z):
+        """True when a started frame here is scored: inside the zone, or zone_only is off."""
+        return not self.zone_only or in_zone(self.zone, x, y, z)
+
+    def set_started(self, started):
+        """Start or pause scoring. The first frame after a Start gets FLAG_RESTART."""
+        started = bool(started)
+        if started and not self.started:
+            self._fresh = True
+            self.ever_started = True
+        self.started = started
+
+    def set_zone(self, zone, zone_only):
+        """Change the zone of this session: only before its first Start (ValueError after)."""
+        if self.ever_started:
+            raise ValueError("A session uses one zone: save the session, press Pause and Clear, "
+                             "then change the zone.")
+        self.zone, self.zone_only = zone or None, bool(zone_only)
+
+    def add(self, row, recv=None, flag=None):
         """Add one frame. recv, if given, is the real receive time, used only for late frames
-        (replay puts the stamp in row[1], so the maps and the rate line use the Motive clock)."""
+        (replay puts the stamp in row[1], so the maps and the rate line use the Motive clock).
+        flag: FLAG_* from a save; None = from Start / Pause now."""
         stamp, x, y, z = row[0], *row[2:5]
         recv = row[1] if recv is None else recv
+        if flag is None:
+            flag = (FLAG_RESTART if self._fresh else FLAG_ON) if self.started else FLAG_OFF
+            if self.started:
+                self._fresh = False
         self.seen = row
-        if self.paused:
-            self._recv.append(row[1])   # the rate line still shows what arrives
-            return
-        if self._resume:                # first frame after a resume: no gap to the frame before
-            self.start_again()
-        inside = in_zone(self.zone, x, y, z)
-        colour = GOOD
-        if self.last is not None:
-            gap = stamp - self.last[0]
+        inside = self.inside(x, y, z)
+        scored = flag != FLAG_OFF and inside
+        last = self.last
+        # the frame before counts only if both are started with no Start between them
+        linked = last is not None and flag == FLAG_ON and last[2] != FLAG_OFF
+        if linked:
+            gap = stamp - last[0][0]
             if gap > 1.5 * self.period:
                 n = int(round(gap / self.period - 1))
+                gscored = inside or last[3]
                 self.lost += n
-                self.gaps.append([self.last[1], *self.last[2:5], n, x, y, z])
+                self.gaps.append([last[0][1], *last[0][2:5], n, x, y, z, int(gscored)])
                 if gap <= MAX_FILL + 1e-9:
-                    self._fill(self.last, row, n)
-                if inside or in_zone(self.zone, *self.last[2:5]):
+                    self._fill(last[0], row, n, gscored)
+                if gscored:
                     self.zlost += n
                     self.zgaps += 1
             else:
-                delay = late_delay(self._last_times, (stamp, recv), self.period)
+                delay = late_delay((last[0][0], last[1]), (stamp, recv), self.period)
                 if delay:
                     self.late += 1
                     self.late_max = max(self.late_max, delay)
                     if inside:
                         self.zlate += 1
                         self.zlate_max = max(self.zlate_max, delay)
-        if inside:
-            self.zframes += 1
-        if self._break:
-            self.breaks.append(stamp)
-            self._break = False
-        self.log.append([row[1], x, y, z, GOOD, 0])
-        self.rows.append((*row[:9], 0))
+        if flag != FLAG_OFF:
+            self.frames += 1
+            if inside:
+                self.zframes += 1
+        self.log.append([row[1], x, y, z, GOOD, 0, int(scored)])
+        self.rows.append((*row[:9], 0, flag))
         self._recv.append(row[1])
-        self.frames += 1
-        self.last = row
-        self._last_times = (stamp, recv)
+        self.last = (row, recv, flag, inside)
 
-    def set_paused(self, paused):
-        """Pause or resume scoring."""
-        paused = bool(paused)
-        if paused != self.paused:
-            self.paused = paused
-            self._resume = not paused
-
-    def start_again(self):
-        """The next frame added starts again: no gap, no late check against the frame before."""
-        self._resume = False
-        self.last = None
-        self._break = True
-
-    def _fill(self, a, b, n):
+    def _fill(self, a, b, n, scored):
         """Add n estimated rows between frames a and b: each value on a straight line between
         them (the quaternion is normalised, and turned to the same side as a's first)."""
         qa, qb = a[5:9], b[5:9]
@@ -163,35 +180,9 @@ class Survey:
             v = [a[i] + f * (b[i] - a[i]) for i in range(5)]
             q = [u + f * (w - u) for u, w in zip(qa, qb)]
             m = sum(c * c for c in q) ** 0.5 or 1.0
-            row = (*v, *[c / m for c in q], 1)
+            row = (*v, *[c / m for c in q], 1, FLAG_ON)
             self.rows.append(row)
-            self.log.append([row[1], row[2], row[3], row[4], BAD, 1])
-
-    def set_zone(self, zone):
-        """Change the scoring zone and count the frames of this survey again."""
-        self.zone = zone or None
-        self.zframes = self.zlost = self.zgaps = self.zlate = 0
-        self.zlate_max = 0.0
-        prev = None
-        breaks = set(self.breaks)
-        for row in self.rows:
-            if row[9]:   # estimated rows are not frames
-                continue
-            if row[0] in breaks:   # scoring started again here: no gap to the frame before
-                prev = None
-            inside = in_zone(self.zone, *row[2:5])
-            if prev is not None:
-                gap = row[0] - prev[0]
-                if gap > 1.5 * self.period and (inside or in_zone(self.zone, *prev[2:5])):
-                    self.zlost += int(round(gap / self.period - 1))
-                    self.zgaps += 1
-                delay = late_delay(prev, row, self.period) if gap <= 1.5 * self.period else 0.0
-                if delay and inside:
-                    self.zlate += 1
-                    self.zlate_max = max(self.zlate_max, delay)
-            if inside:
-                self.zframes += 1
-            prev = row
+            self.log.append([row[1], row[2], row[3], row[4], BAD, 1, int(scored)])
 
     def sample_rate(self, now):
         """Add one point to the rate line: frames received in the last RATE_WINDOW s, at the middle
@@ -219,36 +210,42 @@ class Survey:
             return "LOW RATE"
         return "OK"
 
+    def scoring(self):
+        """paused, waiting (started, the body is outside the zone) or scoring."""
+        if not self.started:
+            return "paused"
+        if self.seen is not None and not self.inside(*self.seen[2:5]):
+            return "waiting"
+        return "scoring"
+
     def stats(self, now):
         total, ztotal = self.frames + self.lost, self.zframes + self.zlost
         return {"status": self.status(now), "hz": self.hz,
-                # frames, lost frames and gaps inside the scoring zone (everywhere without a zone)
+                # scored: started and inside the zone (or everywhere when zone_only is off)
                 "frames": self.zframes, "lost": self.zlost,
                 "lost_percent": round(100 * self.zlost / ztotal, 1) if ztotal else 0.0,
-                "gaps": self.zgaps, "zone": self.zone,
+                "gaps": self.zgaps, "zone": self.zone, "zone_only": self.zone_only,
                 # late frames: received more than 1.5 periods after the frame before (network)
                 "late": self.zlate, "late_max_ms": round(1000 * self.zlate_max, 1),
                 "late_percent": round(100 * self.zlate / self.zframes, 1) if self.zframes else 0.0,
+                # started frames everywhere, inside the zone or not
                 "all": {"frames": self.frames, "lost": self.lost, "gaps": len(self.gaps),
                         "lost_percent": round(100 * self.lost / total, 1) if total else 0.0,
                         "late": self.late, "late_max_ms": round(1000 * self.late_max, 1),
                         "late_percent": round(100 * self.late / self.frames, 1) if self.frames else 0.0},
-                "paused": self.paused,
+                "started": self.started, "scoring": self.scoring(),
+                "zone_locked": self.ever_started,
                 "last": list(self.seen[2:5]) if self.seen else None,
                 "since_last": round(now - self.seen[1], 2) if self.seen else None}
 
 
-def replay(rows, fps, step=0.1, zone=None, breaks=()):
-    """Survey of saved frames, on the Motive clock (stamp), with a rate point every step s.
-    Late frames still use the saved receive times (row[1]). breaks: stamps where scoring
-    started again after a pause (no gap is counted before them)."""
-    s = Survey(fps, history=float("inf"), zone=zone)
-    breaks = set(breaks)
+def replay(rows, fps, step=0.1, zone=None, zone_only=True):
+    """Session of saved frames (10 values: frame, flag), on the Motive clock (stamp), with a rate
+    point every step s. Late frames still use the saved receive times (row[1])."""
+    s = Session(fps, history=float("inf"), zone=zone, zone_only=zone_only)
 
     def add(row):
-        if row[0] in breaks:
-            s.start_again()
-        s.add((row[0], row[0], *row[2:]), recv=row[1])
+        s.add((row[0], row[0], *row[2:9]), recv=row[1], flag=int(row[9]))
 
     if not rows:
         return s

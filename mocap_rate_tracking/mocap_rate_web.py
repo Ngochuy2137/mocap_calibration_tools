@@ -3,8 +3,8 @@
 Run it on the computer that receives the Motive VRPN stream. It reads one rigid
 body (--body at the start; the page can switch to another body), and serves a web page with:
 - Live: the frame rate and the height z over the last 30 s, maps of where frames were lost,
-  and the buttons Clear (start a new survey) and Save (keep the frames since the last clear);
-- Saved: the saved surveys, with their charts; rename, delete, download the CSV.
+  and the buttons Clear (start a new session) and Save (keep the frames since the last clear);
+- Saved: the saved sessions, with their charts; rename, delete, download the CSV.
 
 Who can open it: this computer and the computers in the allowed networks (default: the
 private networks 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16). There is no login. Every computer that can open the page can
@@ -41,11 +41,11 @@ BODY_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\- ]{0,63}")
 
 # ---------------------------------------------------------------- shared state
 class Tracker:
-    """The live survey, shared by every browser. All access goes through self.lock."""
+    """The live session, shared by every browser. All access goes through self.lock."""
 
     def __init__(self, args):
         self.args, self.lock = args, threading.Lock()
-        self.survey = core.Survey(args.fps, history=RATE_KEEP, zone=self.zone())
+        self.session = core.Session(args.fps, history=RATE_KEEP, zone=self.zone(), zone_only=self.zone_only())
         self.stream = None
         self.stream_id = 0        # frames from an older stream (before a body switch) are dropped
         self.saved_cache = {}
@@ -67,10 +67,10 @@ class Tracker:
     def on_row(self, row, sid):
         with self.lock:
             if sid == self.stream_id:
-                self.survey.add(row)
+                self.session.add(row)
 
     def set_body(self, name):
-        """Read another rigid body. The current survey is cleared, so save it first."""
+        """Read another rigid body. The current session is cleared, so save it first."""
         name = (name or "").strip()
         if not BODY_NAME.fullmatch(name):
             raise ValueError("Body name: 1 to 64 letters, digits, spaces, '.', '_' or '-' "
@@ -81,7 +81,8 @@ class Tracker:
             old = self.stream
             self.args.body = name
             self._open_stream()      # new stream_id: frames still coming from the old one are dropped
-            self.survey.clear()
+            self.session.set_started(False)   # a new body starts paused
+            self.session.clear()
         old.stop()
         print(f"Now reading {name}@{self.args.server}", flush=True)
         return {"body": name}
@@ -90,11 +91,11 @@ class Tracker:
         while True:
             time.sleep(0.1)
             with self.lock:
-                self.survey.sample_rate(time.monotonic())
+                self.session.sample_rate(time.monotonic())
 
     def snapshot(self):
         with self.lock:
-            s, now = self.survey, time.monotonic()
+            s, now = self.session, time.monotonic()
             log = thin(s.log, now - core.HISTORY)
             return {"epoch": s.epoch, "now": now, "fps": s.fps, "body": self.args.body,
                     "server": self.args.server, "history": core.HISTORY, "keep": RATE_KEEP,
@@ -102,9 +103,9 @@ class Tracker:
                     "cursor": [len(s.log), len(s.gaps), s.rate[-1][0] if s.rate else 0.0]}
 
     def changes(self, epoch, cursor):
-        """New frames, gaps and rate points after cursor, or a reset if the survey was cleared."""
+        """New frames, gaps and rate points after cursor, or a reset if the session was cleared."""
         with self.lock:
-            s, now = self.survey, time.monotonic()
+            s, now = self.session, time.monotonic()
             if epoch != s.epoch:
                 return {"reset": True}, cursor
             li, gi, rt = cursor
@@ -114,19 +115,22 @@ class Tracker:
 
     def clear(self):
         with self.lock:
-            self.survey.clear()
+            self.session.clear()
 
-    def set_paused(self, paused):
-        """Pause or resume scoring (see core.py). Every browser sees it in stats.paused."""
+    def set_started(self, started):
+        """Start or pause scoring (see core.py). Every browser sees it in stats.started and
+        stats.scoring (paused, waiting or scoring)."""
         with self.lock:
-            self.survey.set_paused(paused)
-            return {"paused": self.survey.paused}
+            self.session.set_started(started)
+            return {"started": self.session.started}
 
     def save(self, name):
         with self.lock:
-            s = self.survey
-            rows, frames, lost, body, breaks = list(s.rows), s.frames, s.lost, self.args.body, list(s.breaks)
-        folder = saves.new_save(self.saves_dir(), rows, frames, lost, name, body=body, breaks=breaks)
+            s = self.session
+            rows, frames, lost, body = list(s.rows), s.zframes, s.zlost, self.args.body
+            zone, zone_only = s.zone, s.zone_only
+        folder = saves.new_save(self.saves_dir(), rows, frames, lost, name, body=body,
+                                zone=zone, zone_only=zone_only)
         return {"name": folder.name, "frames": frames}
 
     def saves_dir(self):
@@ -168,17 +172,30 @@ class Tracker:
             tmp.replace(f)
         return data
 
-    # Scoring zone (README 3, core.in_zone): the survey numbers count only frames inside it.
-    # Kept in <out>/score_zone.json: {"quad": [[x, y] x 4], "z": [min, max]} (metres).
+    # Scoring zone (README 3, core.in_zone): the session numbers count only frames inside it.
+    # Kept in <out>/score_zone.json: {"quad": [[x, y] x 4], "z": [min, max], "zone_only": bool}
+    # (metres). zone_only false: the zone is kept but every started frame is scored.
     def zone_file(self):
         return Path(self.args.out) / "score_zone.json"
 
-    def zone(self):
+    def _zone_data(self):
         try:
             data = json.loads(self.zone_file().read_text())
         except (OSError, ValueError):
-            return None
-        return data if isinstance(data, dict) and (data.get("quad") or data.get("z")) else None
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def zone(self):
+        data = {k: v for k, v in self._zone_data().items() if k in ("quad", "z")}
+        return data if data.get("quad") or data.get("z") else None
+
+    def zone_only(self):
+        return bool(self._zone_data().get("zone_only", True))
+
+    def zone_info(self):
+        with self.lock:
+            locked = self.session.ever_started
+        return {"zone": self.zone(), "zone_only": self.zone_only(), "locked": locked}
 
     @staticmethod
     def check_zone(zone):
@@ -214,27 +231,31 @@ class Tracker:
                 out["z"] = [lo, hi]
         return out or None
 
-    def set_zone(self, zone):
+    def set_zone(self, zone, zone_only=None):
+        """Change the zone (and zone_only) of the session and keep it in the file. Only before the
+        first Start of the session: a session uses one zone (ValueError)."""
         clean = self.check_zone(zone)
-        f = self.zone_file()
-        f.parent.mkdir(parents=True, exist_ok=True)
-        tmp = f.with_suffix(".tmp")
-        tmp.write_text(json.dumps(clean or {}, indent=1))
-        tmp.replace(f)
+        zone_only = self.zone_only() if zone_only is None else bool(zone_only)
         with self.lock:
-            self.survey.set_zone(clean)
-        self.saved_cache = {}
-        return clean
+            self.session.set_zone(clean, zone_only)
+            f = self.zone_file()
+            f.parent.mkdir(parents=True, exist_ok=True)
+            tmp = f.with_suffix(".tmp")
+            tmp.write_text(json.dumps({**(clean or {}), "zone_only": zone_only}, indent=1))
+            tmp.replace(f)
+        return self.zone_info()
 
     def saved_detail(self, name):
         folder = saves.folder_of(self.saves_dir(), name)
-        zone = self.zone()
-        key = (folder.name, (folder / "data.csv").stat().st_mtime, json.dumps(zone))
+        # A save is scored with its own zone; saves without one on the whole space.
+        zone, zone_only, zone_saved = saves.load_zone(folder)
+        key = (folder.name, (folder / "data.csv").stat().st_mtime)
         if key not in self.saved_cache:
             rows = saves.load_rows(folder)
-            s = core.replay(rows, self.args.fps, zone=zone, breaks=saves.load_breaks(folder))
+            s = core.replay(rows, self.args.fps, zone=zone, zone_only=zone_only)
             t0 = rows[0][0] if rows else 0.0
             self.saved_cache = {key: {"info": saves.info(folder), "t0": t0, "fps": s.fps,
+                                      "zone": zone, "zone_only": zone_only, "zone_saved": zone_saved,
                                       "rate": [list(p) for p in s.rate],
                                       "log": rnd(thin(s.log, float("inf"))), "gaps": rnd(s.gaps),
                                       "stats": s.stats(rows[-1][0] if rows else 0.0)}}
@@ -311,7 +332,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == "/api/map_ranges":
             return self.send(200, self.tracker.map_ranges())
         if path == "/api/zone":
-            return self.send(200, {"zone": self.tracker.zone()})
+            return self.send(200, self.tracker.zone_info())
         if path == "/api/events":
             return self.events()
         if path == "/api/saves":
@@ -343,10 +364,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/clear":
                 self.tracker.clear()
                 return self.send(200, {"ok": True})
-            if path == "/api/pause":
-                return self.send(200, self.tracker.set_paused(self.body_json().get("paused")))
+            if path == "/api/start":
+                return self.send(200, self.tracker.set_started(self.body_json().get("started")))
             if path == "/api/zone":
-                return self.send(200, {"zone": self.tracker.set_zone(self.body_json().get("zone"))})
+                b = self.body_json()
+                return self.send(200, self.tracker.set_zone(b.get("zone"), b.get("zone_only")))
             if path == "/api/map_ranges":
                 b = self.body_json()
                 return self.send(200, self.tracker.set_map_range(b.get("map"), b.get("range")))
