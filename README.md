@@ -237,8 +237,10 @@ since the last clear, one point per frame.
   1:1 scale. The ranges are saved on the tool computer in `recordings/map_ranges.json`
   and used on every computer, also after a restart.
 
-**Survey since the last clear** (right, top): rate, lost frames, frames received, gaps and
-last position. If a scoring zone is set, lost frames, frames and gaps count only inside it.
+**Survey since the last clear** (right, top): rate, lost frames, frames received, gaps, late
+frames and last position. If a scoring zone is set, lost frames, frames, gaps and late frames
+count only inside it. A late frame is not lost, but it arrived more than 1.5 frame periods
+after the frame before; "max" is its longest delay.
 Buttons:
 
 - **Save data** (key `s`): saves the frames since the last clear. Type a name first if you
@@ -264,7 +266,8 @@ every height you need (also low, near the floor, if objects are caught or land t
 Areas with red hollow points, dashed red lines and crosses are covered badly: turn or move
 cameras toward them, or add markers to the body, then press Clear and walk the area again.
 Lost frames are found from the Motive frame times, so they show what Motive did not send.
-A slow network shows as a lower rate line without lost frames.
+A slow network shows as a lower rate line without lost frames, and as late frames: on a
+cable they should be near 0; on Wi-Fi they show how often and how long frames arrive late.
 
 **Saved surveys** tab: the list of saves (newest first, with the object, frames, lost
 percent and duration). Select one to see its charts, with the time from the start of the

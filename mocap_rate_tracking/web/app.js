@@ -218,10 +218,17 @@ function updateStats() {
   showZone(s.zone);
   $("s-rate").innerHTML = `${s.hz.toFixed(1)} <small>Hz</small>`;
   $("s-lost").innerHTML = `${s.lost_percent.toFixed(1)}% <small>(${s.lost})</small>`;
+  $("s-late").innerHTML = lateText(s);
   $("s-frames").textContent = s.frames;
   $("s-gaps").textContent = s.gaps;
   $("s-pos").textContent = s.last ? `x ${num(s.last[0], 2)}   y ${num(s.last[1], 2)}   z ${num(s.last[2], 2)}`
     + (ZONE && !inZone(ZONE, ...s.last) ? "   · outside the zone" : "") : "–";
+}
+
+// Late frames (network): "0.1% (13), max 9.7 ms"; "–" when the server does not count them.
+function lateText(s) {
+  if (s.late === undefined) return "–";
+  return `${s.late_percent.toFixed(1)}% <small>(${s.late})${s.late ? `, max ${s.late_max_ms.toFixed(1)} ms` : ""}</small>`;
 }
 
 function timeReadouts(t, rate, zpts) {
@@ -575,7 +582,8 @@ async function select(name) {
     <div class="stat"><div class="label">Lost frames</div><div class="value">${s.lost_percent.toFixed(1)}% <small>(${s.lost})</small></div></div>
     <div class="stat"><div class="label">Frames received</div><div class="value">${s.frames}</div></div>
     <div class="stat"><div class="label">Gaps</div><div class="value">${s.gaps}</div></div>
-    <div class="stat wide"><div class="label">Counted in</div><div class="value" style="font-size:1rem">${zoneText(s.zone)}${s.zone ? ` <small>(whole space: ${s.all.lost_percent.toFixed(1)}% lost, ${s.all.frames} frames)</small>` : ""}</div></div>`;
+    <div class="stat wide"><div class="label" title="Not lost, but received more than 1.5 periods after the frame before (network delay)">Late frames</div><div class="value">${lateText(s)}</div></div>
+    <div class="stat wide"><div class="label">Counted in</div><div class="value" style="font-size:1rem">${zoneText(s.zone)}${s.zone ? ` <small>(whole space: ${s.all.lost_percent.toFixed(1)}% lost${s.all.late !== undefined ? `, ${s.all.late_percent.toFixed(1)}% late` : ""}, ${s.all.frames} frames)</small>` : ""}</div></div>`;
   detail.rate.o.yRange = [0, d.fps * 1.25];
   D.dirty = true;
 }
