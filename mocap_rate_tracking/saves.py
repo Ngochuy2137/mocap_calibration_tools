@@ -3,7 +3,7 @@
   interpolated = 1 marks an estimated row for a lost frame (see core.py), 0 a frame from Motive.
   Files from before 24/12/2026 have no interpolated column (all rows are frames);
 - info.json: save time, frames, lost frames, lost percent, duration;
-- window.png (only in saves made by the old window version): a picture of the window.
+- window.png (only in old saves, made by a window version removed on 24/12/2026): not used.
 """
 import datetime
 import json

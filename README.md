@@ -18,10 +18,6 @@ VRPN stream of Motive directly, so they need no ROS.
   - [3.3. Read the page](#33-read-the-page)
   - [3.4. Saved files](#34-saved-files)
   - [3.5. Problems](#35-problems)
-- [4. Old window version (mocap_rate_tracking.py)](#4-old-window-version-mocap_rate_trackingpy)
-  - [4.1. Run it](#41-run-it)
-  - [4.2. Read the window](#42-read-the-window)
-  - [4.3. Output files](#43-output-files)
 
 ## 1. Tools
 
@@ -47,8 +43,7 @@ VRPN stream of Motive directly, so they need no ROS.
 
   If cmake is missing, `build.sh` installs it with pip into `build/`; this needs the
   `python3-venv` package on Ubuntu.
-- conda is **not** needed for the web version (section 3). Only the old window version
-  (section 4) needs it.
+- conda is **not** needed.
 
 ### 2.2. Where to run the tool
 
@@ -92,19 +87,8 @@ a VRPN source checkout, set `VRPN_SRC` to it to skip the download, for example
 
 ### 2.5. Python
 
-The web version (section 3) uses only Python's standard library, so the system `python3`
-is enough. Nothing else to install.
-
-Only for the old window version (section 4): make the conda environment
-`mocap_calibration_tools` (numpy, matplotlib, Tk) once:
-
-```bash
-conda env create -f environment.yml
-```
-
-If conda is not loaded in your shell (`conda: command not found`), call the Python of the
-environment directly, for example `~/miniforge3/envs/mocap_calibration_tools/bin/python`
-for a Miniforge install in the home folder.
+The tool uses only Python's standard library, so the system `python3` is enough. Nothing
+else to install.
 
 ## 3. mocap_rate_tracking (web page)
 
@@ -245,7 +229,8 @@ Each save is a folder `recordings/saves/<name>/` (not in git):
   24/12/2026 have no `interpolated` column: all their rows are frames from Motive.
   Frames, lost frames and `info.json` count only frames from Motive;
 - `info.json`: save time, frames, lost frames, lost percent, duration (s);
-- `window.png`: only in saves made by the old window version.
+- `window.png`: only in old saves, made by a window version of the tool that was removed
+  on 24/12/2026. The page does not use it.
 
 ### 3.5. Problems
 
@@ -257,81 +242,3 @@ Each save is a folder `recordings/saves/<name>/` (not in git):
 | Another computer gets "403 Forbidden" | Its address is not in `--allow`. It must be in the mocap network 192.168.1.0/24. |
 | The buttons Save, Clear, Rename and Delete are missing ("View only") | Normal on computers other than the tool computer. Use the page on the tool computer to change data. |
 | Another computer cannot open the page at all | A firewall on the tool computer blocks port 8780 (section 3.2), or the computer is not in the mocap network. |
-
-## 4. Old window version (mocap_rate_tracking.py)
-
-This matplotlib window version will be removed once the web version (section 3) is
-confirmed to work well. It reads the same stream and writes the same save folders.
-
-### 4.1. Run it
-
-From the root of this repository:
-
-```bash
-conda activate mocap_calibration_tools
-python3 mocap_rate_tracking/mocap_rate_tracking.py --body box --server 192.168.1.10
-```
-
-If the terminal says `conda: command not found` (conda is not loaded in this shell), call
-the Python of the environment directly. The path below is for a Miniforge install in the
-home folder; change it if conda is installed elsewhere:
-
-```bash
-~/miniforge3/envs/mocap_calibration_tools/bin/python mocap_rate_tracking/mocap_rate_tracking.py --body box --server 192.168.1.10
-```
-
-`--body` is the rigid body name in Motive and `--server` the IP address of the Motive PC.
-`--fps` is the Motive frame rate (default 120). `--font-size` sets the main text size in
-points (default 22); the other texts follow it. A window opens and updates 10 times per
-second. Walk slowly with the rigid body through the whole area you need, at every height
-you need (for a thrown box: also low, near the floor, where it is caught).
-
-Three buttons sit at the right, under the state text:
-
-- **Clear old data** (or the key `c`) removes the old data from the window: the maps, the
-  frame and lost counts, and the two time charts. Use it to start a new survey, for
-  example before each throw.
-- **Save data** (or the key `s`) saves the frames received since the last clear (or since
-  the start, if you did not clear) to a new folder `recordings/saves/<date>_<time>/`:
-  - `data.csv`: one row per frame: `stamp,receive,x,y,z,qx,qy,qz,qw`;
-  - `window.png`: a picture of the window at the time of the save;
-  - `info.json`: frames, lost frames, lost percent and duration.
-- **Browse saves** opens a second window. It lists the saved folders (newest first, with
-  frames and lost percent), shows the picture of the selected one, and has the buttons
-  **Rename**, **Delete** (asks first), **Open folder** and **Refresh**.
-
-Only saved data is kept. Frames that you did not save before a clear, or before you stop
-the tool, are dropped. So press **Save data** before **Clear old data** if you want to keep
-the last survey.
-
-Close the window, or press Ctrl+C in the terminal, to stop.
-
-### 4.2. Read the window
-
-- **Top left, rate line:** frames received per second over the last 30 s. Each point
-  counts the frames in the 0.2 s around it, so a drop sits where the frames were lost, and
-  the line ends 0.1 s before now. The state text uses the last 0.5 s. It should stay on the dashed line (the Motive frame
-  rate). A drop means Motive lost the body there.
-- **Top left, under the rate line: height z** of the body (m) on the same time axis, with
-  the same colours as the maps. A hole in it is a time with no frames. Read the two charts
-  together to see at which height the rate drops. The two charts have the same size.
-- **Mouse on a time chart:** move the mouse over the rate chart or the height chart. A
-  vertical line marks that time on both charts, and the lower left corner of each chart
-  shows the time, the rate and the height z at that time.
-- **Top right, state:** `OK`, `LOW RATE` (under 95% of the frame rate) or `NO DATA` (no
-  frame for more than 0.2 s), the frames and lost frames so far, and the last position.
-- **Bottom, three small maps (help only; the two time charts are the main view):** the path seen from the top (x-y) and from two sides (y-z, x-z).
-  One point per frame: green if it came on time. A gap (lost frames) is a red line from
-  the last position seen before it to the first position after it; that first point is
-  red. A red cross also marks the last position before a gap; the longer the gap, the
-  bigger the cross. The black circle is the body now.
-
-Areas with red lines, red points and crosses are covered badly: turn or move cameras
-toward them, or add markers to the body, then press `c` and walk the area again.
-
-Lost frames are found from the Motive frame times, so they show what Motive did not
-send. A slow network shows as a lower rate line without crosses.
-
-### 4.3. Output files
-
-The same as the web version: one folder per save in `recordings/saves/` (section 3.4).
