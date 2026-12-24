@@ -43,8 +43,8 @@ The tool reads the VRPN stream of Motive directly, so it needs no ROS.
 
 ### 2.1. Before you start
 
-- A Linux computer on the same network as the Motive PC (here: the tool computer, 192.168.1.20). The
-  tool runs there; you look at it in a web browser on that computer or on another
+- A Linux computer on the same network as the Motive PC. The tool runs there, so this
+  README calls it the **tool computer**; you look at it in a web browser on that computer or on another
   computer of the mocap network. See [2.3. Where to run the tool](#23-where-to-run-the-tool).
 - In Motive: VRPN streaming on, and the rigid body you want to track created and active.
   See [2.2. VRPN and the Motive settings](#22-vrpn-and-the-motive-settings).
@@ -84,7 +84,7 @@ body name with a digit, because `vrpn_mocap` cannot use such names.
 ### 2.3. Where to run the tool
 
 Run the tool on a computer that is connected to the mocap network **by an Ethernet
-cable** (here: the tool computer). Other computers, for example a laptop on Wi-Fi, only open the web
+cable** (the tool computer). Other computers, for example a laptop on Wi-Fi, only open the web
 page to look at it.
 
 Why: the tool counts lost frames from the frames it receives. On a cable the network
@@ -93,16 +93,15 @@ places the cameras do not cover well. On Wi-Fi, frames lost or delayed by the ra
 add to them, and you cannot tell the two causes apart.
 
 A laptop (also a Mac) can still be used to watch the page while you walk with the body:
-join the mocap network (cable, or its Wi-Fi) and open http://192.168.1.20:8780. Nothing
+join the mocap network (cable, or its Wi-Fi) and open `http://<tool computer IP>:8780`. Nothing
 needs to be installed on the laptop.
 
 ### 2.4. Get the code
 
-The repository is private on GitHub: your GitHub account needs access to it. Run in the
-folder where you keep your checkouts:
+Run in the folder where you keep your checkouts (use the URL of this repository):
 
 ```bash
-git clone <URL of this repository>
+git clone <URL of this repository> mocap_calibration_tools
 cd mocap_calibration_tools
 ```
 
@@ -128,8 +127,8 @@ else to install.
 
 ## 3. mocap_rate_tracking (web page)
 
-The tool runs on the computer that receives the Motive stream (the tool computer) and shows a web page.
-Only the tool computer itself and computers of the mocap network (192.168.1.0/24) can open it. There
+The tool runs on the tool computer, which receives the Motive stream, and shows a web page.
+Only the tool computer itself and computers of the networks in `--allow` can open it. There
 is no login:
 
 - Every computer that can open the page can use every button: Save, Clear, Rename and
@@ -141,30 +140,32 @@ is no login:
 
 ### 3.1. Run it
 
-From the root of this repository, on the tool computer:
+From the root of this repository, on the tool computer. Replace `<Motive PC IP>` with the
+IP address of the Motive PC, for example `192.168.1.10`:
 
 ```bash
-python3 mocap_rate_tracking/mocap_rate_web.py --body box --server 192.168.1.10
+python3 mocap_rate_tracking/mocap_rate_web.py --body box --server <Motive PC IP>
 ```
 
-Expected output: `Reading box@192.168.1.10. Open http://localhost:8780 ...`. Press Ctrl+C
+Expected output: `Reading box@<Motive PC IP>. Open http://localhost:8780 ...`. Press Ctrl+C
 to stop. Options:
 
 - `--body`: rigid body name in Motive at the start (the page can change it, see 3.3);
-  `--server`: IP address of the Motive PC;
+  `--server`: IP address of the Motive PC (needed);
 - `--fps`: Motive frame rate (default 120);
 - `--port`: web port (default 8780);
-- `--allow`: networks that may open the page (default `192.168.1.0/24`; the tool computer itself is
-  always allowed). Other computers get "403 Forbidden".
+- `--allow`: networks that may open the page, comma separated, for example
+  `192.168.1.0/24` (default: the private networks `10.0.0.0/8`, `172.16.0.0/12` and
+  `192.168.0.0/16`; the tool computer itself is always allowed). Other computers get "403 Forbidden".
 - `--view-only-others`: only the tool computer can change data; other computers can only view.
 
 ### 3.2. Open the page
 
 - On the tool computer: http://localhost:8780
-- On another computer of the mocap network: http://192.168.1.20:8780
+- On another computer of the mocap network: `http://<tool computer IP>:8780`
 
-Everyone sees the same live survey. If a firewall on the tool computer blocks the port, allow
-it only from the mocap network, for example
+Everyone sees the same live survey. If a firewall on the tool computer blocks the port,
+allow it only from the mocap network, for example
 `sudo ufw allow from 192.168.1.0/24 to any port 8780 proto tcp`.
 
 ### 3.3. Read the page
@@ -289,8 +290,8 @@ Each save is a folder `recordings/saves/<name>/` (not in git):
 |---|---|
 | `.../build/vrpn_stream is missing: run build.sh first` | Run `bash build.sh` (section 2.5). |
 | `OSError: [Errno 98] Address already in use` | Another program uses port 8780, often an older copy of this tool. Stop it, or start with another port, for example `--port 8781`. |
-| The page stays at `NO DATA` or `WAITING` | In Motive: VRPN streaming is on and the rigid body is active and seen by the cameras. The `--body` name matches the name in Motive exactly (case too). `--server` is the IP address of the Motive PC. This computer can reach it: `ping 192.168.1.10`. |
-| Another computer gets "403 Forbidden" | Its address is not in `--allow`. It must be in the mocap network 192.168.1.0/24. |
+| The page stays at `NO DATA` or `WAITING` | In Motive: VRPN streaming is on and the rigid body is active and seen by the cameras. The `--body` name matches the name in Motive exactly (case too). `--server` is the IP address of the Motive PC. This computer can reach it: `ping <Motive PC IP>`. |
+| Another computer gets "403 Forbidden" | Its address is not in `--allow`. Add its network, for example `--allow 192.168.1.0/24`. |
 | `NO DATA`, but Motive shows the body tracked (for example after cameras were switched to MJPEG and back) | The VRPN sender of Motive is stuck. In Motive, open View → Data Streaming Pane and turn **Broadcast VRPN Data** off and on. If that does not help, save the project and restart Motive. |
 | The buttons Save, Clear, Rename and Delete are missing ("View only") | The tool was started with `--view-only-others`, and this is not the tool computer. Use the page on the tool computer to change data. |
 | Another computer cannot open the page at all | A firewall on the tool computer blocks port 8780 (section 3.2), or the computer is not in the mocap network. |

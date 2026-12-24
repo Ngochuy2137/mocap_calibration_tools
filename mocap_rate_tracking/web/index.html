@@ -103,7 +103,7 @@
             <button class="btn grow" id="btn-mappause" title="Stop or restart drawing new points normally on the maps (only on this computer)">Pause map points <kbd>p</kbd></button>
           </div>
         </div>
-        <p class="note view-only-note">View only. Save and Clear work only on the computer that runs the tool (the tool computer).</p>
+        <p class="note view-only-note">View only. Save and Clear work only on the computer that runs the tool.</p>
         <p class="note control">Save keeps the frames since the last clear. Clear starts a new survey; frames not saved are dropped.</p>
         <p class="note">Pause map points: new points are drawn faded gray, below the points already on the maps (only on this computer; the numbers still count).</p>
         <p class="note paused-note" id="mappause-note" hidden>Paused since you pressed the button. Press Resume map points to draw points normally again.</p>
@@ -124,7 +124,7 @@
         <p class="note">Lost frames, frames and gaps count only the frames inside the zone: the
           four-sided area on the floor (drag its corners 1-4 on the map, or type them; the red x and green y
           arrows mark its centre) and, if set, between z from and to. A gap counts when the frame before or after
-          it is inside. Saved on the tool computer; used for the live and saved surveys.</p>
+          it is inside. Saved on the computer that runs the tool; used for the live and saved surveys.</p>
       </div>
     </div>
   </section>
@@ -177,7 +177,7 @@
   <div class="pop-title" id="ax-title"></div>
   <label class="pop-row"><span id="ax-h"></span> from <input id="ax-0" type="number" step="0.1"> to <input id="ax-1" type="number" step="0.1"> m</label>
   <label class="pop-row"><span id="ax-v"></span> from <input id="ax-2" type="number" step="0.1"> to <input id="ax-3" type="number" step="0.1"> m</label>
-  <p class="note">An empty box is automatic. Saved on the tool computer, for the Live and Saved pages of every computer.</p>
+  <p class="note">An empty box is automatic. Saved on the computer that runs the tool, for the Live and Saved pages of every computer.</p>
   <div class="row"><button class="btn small primary" id="ax-save">Save</button><button class="btn small" id="ax-auto">Automatic</button><button class="btn small" id="ax-cancel">Cancel</button></div>
 </div>
 <div id="toast"></div>

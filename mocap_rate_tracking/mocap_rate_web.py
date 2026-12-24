@@ -1,18 +1,18 @@
 """Web version of mocap_rate_tracking: live mocap frame rate and lost frames in a browser.
 
-Run it on the computer that receives the Motive VRPN stream (the tool computer). It reads one rigid
+Run it on the computer that receives the Motive VRPN stream. It reads one rigid
 body (--body at the start; the page can switch to another body), and serves a web page with:
 - Live: the frame rate and the height z over the last 30 s, maps of where frames were lost,
   and the buttons Clear (start a new survey) and Save (keep the frames since the last clear);
 - Saved: the saved surveys, with their charts; rename, delete, download the CSV.
 
 Who can open it: this computer and the computers in the allowed networks (default: the
-mocap network 192.168.1.0/24). There is no login. Every computer that can open the page can
+private networks 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16). There is no login. Every computer that can open the page can
 change data (Save, Clear, Rename, Delete). With --view-only-others, only this computer can
 change data and the other computers can only view.
 
 Example, from the root of this repository:
-  python3 mocap_rate_tracking/mocap_rate_web.py --body box --server 192.168.1.10
+  python3 mocap_rate_tracking/mocap_rate_web.py --body box --server <Motive PC IP>
 Then open http://localhost:8780 on this computer, or http://<its mocap IP>:8780 on another
 computer of the mocap network.
 """
@@ -388,11 +388,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--body", default="box", help="rigid body name in Motive at the start (default: box); the page can switch it")
-    p.add_argument("--server", default="192.168.1.10", help="Motive PC IP address (default: 192.168.1.10)")
+    p.add_argument("--server", required=True, help="Motive PC IP address, for example 192.168.1.10")
     p.add_argument("--fps", type=float, default=120.0, help="Motive frame rate (default: 120)")
     p.add_argument("--port", type=int, default=8780, help="web port (default: 8780)")
-    p.add_argument("--allow", default="192.168.1.0/24",
-                   help="networks that may open the page, comma separated (default: 192.168.1.0/24); "
+    p.add_argument("--allow", default="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+                   help="networks that may open the page, comma separated (default: the private networks 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16); "
                         "this computer itself is always allowed")
     p.add_argument("--view-only-others", action="store_true",
                    help="only this computer can change data (Save, Clear, Rename, Delete); "
