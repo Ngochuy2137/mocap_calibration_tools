@@ -1,7 +1,7 @@
 """Web version of mocap_rate_tracking: live mocap frame rate and lost frames in a browser.
 
 Run it on the computer that receives the Motive VRPN stream (the tool computer). It reads one rigid
-body, and serves a web page with:
+body (--body at the start; the page can switch to another body), and serves a web page with:
 - Live: the frame rate and the height z over the last 30 s, maps of where frames were lost,
   and the buttons Clear (start a new survey) and Save (keep the frames since the last clear);
 - Saved: the saved surveys, with their charts; rename, delete, download the CSV.
@@ -20,6 +20,7 @@ import argparse
 import http.server
 import ipaddress
 import json
+import re
 import signal
 import sys
 import threading
@@ -34,6 +35,8 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB = Path(__file__).resolve().parent / "web"
 MAX_MAP_POINTS = 30000   # older frames are thinned to this many points when a page loads
 RATE_KEEP = 3600.0       # s of rate history kept, so the page can scroll back in time
+# A rigid body name as Motive shows it. No '@': it would break the VRPN address <body>@<server>.
+BODY_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\- ]{0,63}")
 
 
 # ---------------------------------------------------------------- shared state
@@ -44,18 +47,44 @@ class Tracker:
         self.args, self.lock = args, threading.Lock()
         self.survey = core.Survey(args.fps, history=RATE_KEEP, zone=self.zone())
         self.stream = None
+        self.stream_id = 0        # frames from an older stream (before a body switch) are dropped
         self.saved_cache = {}
 
     def start(self):
         binary = ROOT / "build" / "vrpn_stream"
         if not binary.is_file():
             sys.exit(f"{binary} is missing: run build.sh first")
-        self.stream = core.Stream(binary, f"{self.args.body}@{self.args.server}", self.on_row)
+        self.binary = binary
+        self._open_stream()
         threading.Thread(target=self._sample, daemon=True).start()
 
-    def on_row(self, row):
+    def _open_stream(self):
+        self.stream_id += 1
+        sid = self.stream_id
+        self.stream = core.Stream(self.binary, f"{self.args.body}@{self.args.server}",
+                                  lambda row: self.on_row(row, sid))
+
+    def on_row(self, row, sid):
         with self.lock:
-            self.survey.add(row)
+            if sid == self.stream_id:
+                self.survey.add(row)
+
+    def set_body(self, name):
+        """Read another rigid body. The current survey is cleared, so save it first."""
+        name = (name or "").strip()
+        if not BODY_NAME.fullmatch(name):
+            raise ValueError("Body name: 1 to 64 letters, digits, spaces, '.', '_' or '-' "
+                             "(first: letter or digit), as the rigid body is named in Motive.")
+        with self.lock:
+            if name == self.args.body:
+                return {"body": name}
+            old = self.stream
+            self.args.body = name
+            self._open_stream()      # new stream_id: frames still coming from the old one are dropped
+            self.survey.clear()
+        old.stop()
+        print(f"Now reading {name}@{self.args.server}", flush=True)
+        return {"body": name}
 
     def _sample(self):
         while True:
@@ -90,8 +119,8 @@ class Tracker:
     def save(self, name):
         with self.lock:
             s = self.survey
-            rows, frames, lost = list(s.rows), s.frames, s.lost
-        folder = saves.new_save(self.saves_dir(), rows, frames, lost, name)
+            rows, frames, lost, body = list(s.rows), s.frames, s.lost, self.args.body
+        folder = saves.new_save(self.saves_dir(), rows, frames, lost, name, body=body)
         return {"name": folder.name, "frames": frames}
 
     def saves_dir(self):
@@ -313,6 +342,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/map_ranges":
                 b = self.body_json()
                 return self.send(200, self.tracker.set_map_range(b.get("map"), b.get("range")))
+            if path == "/api/body":
+                return self.send(200, self.tracker.set_body(self.body_json().get("body")))
             if path == "/api/save":
                 name = (self.body_json().get("name") or "").strip() or None
                 return self.send(200, self.tracker.save(name))
@@ -356,7 +387,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--body", default="box", help="rigid body name in Motive (default: box)")
+    p.add_argument("--body", default="box", help="rigid body name in Motive at the start (default: box); the page can switch it")
     p.add_argument("--server", default="192.168.1.10", help="Motive PC IP address (default: 192.168.1.10)")
     p.add_argument("--fps", type=float, default=120.0, help="Motive frame rate (default: 120)")
     p.add_argument("--port", type=int, default=8780, help="web port (default: 8780)")

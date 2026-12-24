@@ -21,7 +21,7 @@ def check_name(name):
     return name
 
 
-def new_save(saves_dir, rows, frames, lost, name=None):
+def new_save(saves_dir, rows, frames, lost, name=None, body=None):
     """Write rows to a new folder and return it. Without a name, the folder is <date>_<time>."""
     saves_dir = Path(saves_dir)
     saves_dir.mkdir(parents=True, exist_ok=True)
@@ -35,7 +35,7 @@ def new_save(saves_dir, rows, frames, lost, name=None):
         f.write(HEADER)
         for r in rows:
             f.write(",".join(f"{v:.6f}" for v in r[:9]) + f",{int(r[9]) if len(r) > 9 else 0}\n")
-    info = {"saved": datetime.datetime.now().isoformat(timespec="seconds"), "frames": frames, "lost": lost,
+    info = {"saved": datetime.datetime.now().isoformat(timespec="seconds"), "body": body, "frames": frames, "lost": lost,
             "lost_percent": round(100 * lost / (frames + lost), 1) if frames + lost else 0.0,
             "duration_s": round(rows[-1][0] - rows[0][0], 2) if rows else 0.0}
     (folder / "info.json").write_text(json.dumps(info, indent=1) + "\n")
