@@ -15,6 +15,11 @@ but it reached this computer more than 1.5 periods after the frame before it. It
 that receive gap minus the stamp gap. Late frames come from the network (for example Wi-Fi),
 not from the cameras.
 
+Pause scoring: while paused, frames are not added to the survey (no map point, not counted,
+not saved); only the rate line and the status still use them. The first frame after a resume
+starts again without a gap, so the paused time never counts as lost frames. Its stamp is kept
+in breaks (and in a save), so set_zone and replay do the same.
+
 Scoring zone: {"quad": [[x, y] x 4], "z": [min, max]} (metres; z optional, null = no limit).
 The quad is a four-sided area on the floor (top view x-y). The numbers of the survey (frames,
 lost frames, gaps, late frames) count only frames inside the zone; a gap counts when the frame before it
@@ -68,6 +73,7 @@ class Survey:
         self.fps, self.period, self.history = fps, 1.0 / fps, history
         self.zone = zone or None
         self.epoch = 0
+        self.paused = False        # pause scoring (kept across clear)
         self.clear()
 
     def clear(self):
@@ -82,7 +88,10 @@ class Survey:
         self.zframes = self.zlost = self.zgaps = 0   # inside the scoring zone
         self.late = self.zlate = 0                   # late frames: everywhere, inside the zone
         self.late_max = self.zlate_max = 0.0         # longest delay of a late frame (s)
-        self.last = None
+        self.last = None           # last frame added to the survey
+        self.seen = None           # last frame received, also while paused (status, position)
+        self.breaks = []           # stamps of the first frame after each resume
+        self._resume = self._break = False
         self.hz = 0.0              # rate of the last STATUS_WINDOW s
         self._recv = collections.deque()
 
@@ -91,6 +100,12 @@ class Survey:
         (replay puts the stamp in row[1], so the maps and the rate line use the Motive clock)."""
         stamp, x, y, z = row[0], *row[2:5]
         recv = row[1] if recv is None else recv
+        self.seen = row
+        if self.paused:
+            self._recv.append(row[1])   # the rate line still shows what arrives
+            return
+        if self._resume:                # first frame after a resume: no gap to the frame before
+            self.start_again()
         inside = in_zone(self.zone, x, y, z)
         colour = GOOD
         if self.last is not None:
@@ -114,12 +129,28 @@ class Survey:
                         self.zlate_max = max(self.zlate_max, delay)
         if inside:
             self.zframes += 1
+        if self._break:
+            self.breaks.append(stamp)
+            self._break = False
         self.log.append([row[1], x, y, z, GOOD, 0])
         self.rows.append((*row[:9], 0))
         self._recv.append(row[1])
         self.frames += 1
         self.last = row
         self._last_times = (stamp, recv)
+
+    def set_paused(self, paused):
+        """Pause or resume scoring."""
+        paused = bool(paused)
+        if paused != self.paused:
+            self.paused = paused
+            self._resume = not paused
+
+    def start_again(self):
+        """The next frame added starts again: no gap, no late check against the frame before."""
+        self._resume = False
+        self.last = None
+        self._break = True
 
     def _fill(self, a, b, n):
         """Add n estimated rows between frames a and b: each value on a straight line between
@@ -142,9 +173,12 @@ class Survey:
         self.zframes = self.zlost = self.zgaps = self.zlate = 0
         self.zlate_max = 0.0
         prev = None
+        breaks = set(self.breaks)
         for row in self.rows:
             if row[9]:   # estimated rows are not frames
                 continue
+            if row[0] in breaks:   # scoring started again here: no gap to the frame before
+                prev = None
             inside = in_zone(self.zone, *row[2:5])
             if prev is not None:
                 gap = row[0] - prev[0]
@@ -177,9 +211,9 @@ class Survey:
         return hz
 
     def status(self, now):
-        if self.last is None:
+        if self.seen is None:
             return "WAITING"
-        if now - self.last[1] > 0.2:
+        if now - self.seen[1] > 0.2:
             return "NO DATA"
         if self.rate and self.hz < 0.95 * self.fps:
             return "LOW RATE"
@@ -199,31 +233,40 @@ class Survey:
                         "lost_percent": round(100 * self.lost / total, 1) if total else 0.0,
                         "late": self.late, "late_max_ms": round(1000 * self.late_max, 1),
                         "late_percent": round(100 * self.late / self.frames, 1) if self.frames else 0.0},
-                "last": list(self.last[2:5]) if self.last else None,
-                "since_last": round(now - self.last[1], 2) if self.last else None}
+                "paused": self.paused,
+                "last": list(self.seen[2:5]) if self.seen else None,
+                "since_last": round(now - self.seen[1], 2) if self.seen else None}
 
 
-def replay(rows, fps, step=0.1, zone=None):
+def replay(rows, fps, step=0.1, zone=None, breaks=()):
     """Survey of saved frames, on the Motive clock (stamp), with a rate point every step s.
-    Late frames still use the saved receive times (row[1])."""
+    Late frames still use the saved receive times (row[1]). breaks: stamps where scoring
+    started again after a pause (no gap is counted before them)."""
     s = Survey(fps, history=float("inf"), zone=zone)
+    breaks = set(breaks)
+
+    def add(row):
+        if row[0] in breaks:
+            s.start_again()
+        s.add((row[0], row[0], *row[2:]), recv=row[1])
+
     if not rows:
         return s
     # Only full windows: the first point is RATE_WINDOW / 2 after the first frame, the last one
     # RATE_WINDOW / 2 before the last frame (no false drop at the start and the end).
     t, end, i = rows[0][0], rows[-1][0], 0
     while i < len(rows) and rows[i][0] < t + RATE_WINDOW:   # frames of the first window
-        s.add((rows[i][0], rows[i][0], *rows[i][2:]), recv=rows[i][1])
+        add(rows[i])
         i += 1
     t += RATE_WINDOW
     while t <= end + 1e-9:
         while i < len(rows) and rows[i][0] <= t:
-            s.add((rows[i][0], rows[i][0], *rows[i][2:]), recv=rows[i][1])
+            add(rows[i])
             i += 1
         s.sample_rate(t)
         t += step
     for row in rows[i:]:   # frames after the last rate point
-        s.add((row[0], row[0], *row[2:]), recv=row[1])
+        add(row)
     return s
 
 

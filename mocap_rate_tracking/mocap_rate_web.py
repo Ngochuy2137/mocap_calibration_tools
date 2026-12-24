@@ -116,11 +116,17 @@ class Tracker:
         with self.lock:
             self.survey.clear()
 
+    def set_paused(self, paused):
+        """Pause or resume scoring (see core.py). Every browser sees it in stats.paused."""
+        with self.lock:
+            self.survey.set_paused(paused)
+            return {"paused": self.survey.paused}
+
     def save(self, name):
         with self.lock:
             s = self.survey
-            rows, frames, lost, body = list(s.rows), s.frames, s.lost, self.args.body
-        folder = saves.new_save(self.saves_dir(), rows, frames, lost, name, body=body)
+            rows, frames, lost, body, breaks = list(s.rows), s.frames, s.lost, self.args.body, list(s.breaks)
+        folder = saves.new_save(self.saves_dir(), rows, frames, lost, name, body=body, breaks=breaks)
         return {"name": folder.name, "frames": frames}
 
     def saves_dir(self):
@@ -226,7 +232,7 @@ class Tracker:
         key = (folder.name, (folder / "data.csv").stat().st_mtime, json.dumps(zone))
         if key not in self.saved_cache:
             rows = saves.load_rows(folder)
-            s = core.replay(rows, self.args.fps, zone=zone)
+            s = core.replay(rows, self.args.fps, zone=zone, breaks=saves.load_breaks(folder))
             t0 = rows[0][0] if rows else 0.0
             self.saved_cache = {key: {"info": saves.info(folder), "t0": t0, "fps": s.fps,
                                       "rate": [list(p) for p in s.rate],
@@ -337,6 +343,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/clear":
                 self.tracker.clear()
                 return self.send(200, {"ok": True})
+            if path == "/api/pause":
+                return self.send(200, self.tracker.set_paused(self.body_json().get("paused")))
             if path == "/api/zone":
                 return self.send(200, {"zone": self.tracker.set_zone(self.body_json().get("zone"))})
             if path == "/api/map_ranges":

@@ -2,7 +2,8 @@
 - data.csv: one row per frame (stamp, receive, x, y, z, qx, qy, qz, qw, interpolated);
   interpolated = 1 marks an estimated row for a lost frame (see core.py), 0 a frame from Motive.
   Files from before 24/12/2026 have no interpolated column (all rows are frames);
-- info.json: save time, frames, lost frames, lost percent, duration;
+- info.json: save time, frames, lost frames, lost percent, duration, and breaks: the stamps
+  of the frames where scoring started again after a pause (no gap is counted before them);
 - window.png (only in old saves, made by a window version removed on 24/12/2026): not used.
 """
 import datetime
@@ -21,7 +22,7 @@ def check_name(name):
     return name
 
 
-def new_save(saves_dir, rows, frames, lost, name=None, body=None):
+def new_save(saves_dir, rows, frames, lost, name=None, body=None, breaks=()):
     """Write rows to a new folder and return it. Without a name, the folder is <date>_<time>."""
     saves_dir = Path(saves_dir)
     saves_dir.mkdir(parents=True, exist_ok=True)
@@ -37,7 +38,9 @@ def new_save(saves_dir, rows, frames, lost, name=None, body=None):
             f.write(",".join(f"{v:.6f}" for v in r[:9]) + f",{int(r[9]) if len(r) > 9 else 0}\n")
     info = {"saved": datetime.datetime.now().isoformat(timespec="seconds"), "body": body, "frames": frames, "lost": lost,
             "lost_percent": round(100 * lost / (frames + lost), 1) if frames + lost else 0.0,
-            "duration_s": round(rows[-1][0] - rows[0][0], 2) if rows else 0.0}
+            "duration_s": round(rows[-1][0] - rows[0][0], 2) if rows else 0.0,
+            # written like the stamps in data.csv, so they match when read back
+            "breaks": [float(f"{b:.6f}") for b in breaks]}
     (folder / "info.json").write_text(json.dumps(info, indent=1) + "\n")
     return folder
 
@@ -85,6 +88,14 @@ def load_rows(folder):
             if len(row) in (9, 10):
                 rows.append(row[:9])
     return rows
+
+
+def load_breaks(folder):
+    """Stamps where scoring started again after a pause ([] for saves without pauses)."""
+    try:
+        return json.loads((folder / "info.json").read_text()).get("breaks") or []
+    except (OSError, ValueError):
+        return []
 
 
 def rename(saves_dir, name, new_name):
