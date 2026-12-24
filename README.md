@@ -150,7 +150,8 @@ the frames of the last 0.5 s, so they show the newest state.
 **Object (top bar, Live tab):** the rigid body that is read now. To read another one, type
 its name as in Motive (case too, for example `robot_trunk`) and press **Change object** or
 Enter. This clears the live survey, so the page asks first when the survey has frames that
-were not saved. Only the computer that runs the tool (the tool computer) can change it.
+were not saved. Like Save and Clear, it is hidden on computers that may only view (with
+`--view-only-others`).
 
 **Frames received per second** (30 s window, one dot per sample, 10 samples per second):
 
@@ -229,8 +230,8 @@ Lost frames are found from the Motive frame times, so they show what Motive did 
 A slow network shows as a lower rate line without lost frames.
 
 **Saved surveys** tab: the list of saves (newest first, with the object, frames, lost
-percent and duration; saves made before the object box have no object name). Select one to see its charts, with the time from the start of the save. The
-charts and maps work as on the Live tab; on a zoomed time chart, shift+drag moves the
+percent and duration; older saves have no object name). Select one to see its charts,
+with the time from the start of the save. The charts and maps work as on the Live tab; on a zoomed time chart, shift+drag moves the
 zoomed range. The buttons **Rename**, **Download CSV** and **Delete** (asks first) act on
 the selected save.
 
@@ -244,7 +245,7 @@ Each save is a folder `recordings/saves/<name>/` (not in git):
   line between the frames around a gap of at most 0.5 s (the quaternion is normalised).
   Use only rows with `interpolated` = 0 when you need measured data. Files saved before
   24/12/2026 have no `interpolated` column: all their rows are frames from Motive;
-- `info.json`: save time, frames, lost frames, lost percent, duration (s). These numbers,
+- `info.json`: save time, object (rigid body name; missing in older saves), frames, lost frames, lost percent, duration (s). These numbers,
   like all numbers on the page, count only frames from Motive, never estimated rows;
 - `window.png`: only in old saves, made by a window version of the tool that was removed
   on 24/12/2026. The page does not use it.
