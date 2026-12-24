@@ -10,12 +10,6 @@
 <header>
   <h1>Mocap rate tracking</h1>
   <span class="source" id="source"></span>
-  <span class="body-ctl control" id="body-ctl">
-    <label for="body-name">Object</label>
-    <input type="text" id="body-name" maxlength="64" spellcheck="false" placeholder="rigid body name"
-           title="The rigid body name as in Motive (case too), for example box or robot_trunk">
-    <button class="btn small" id="btn-body" title="Read this rigid body instead (clears the live survey)">Change object</button>
-  </span>
   <span class="pill wait" id="pill" role="status"><span class="dot"></span><span id="pill-text">Connecting</span></span>
   <nav>
     <a href="#/live" id="tab-live">Live</a>
@@ -82,7 +76,14 @@
 
     <!-- right: the survey (numbers, then Save / Clear), then the zone the numbers count in -->
     <div class="column">
-      <div class="card">
+      <div class="card" id="survey-card">
+        <!-- the object comes first: it decides what the survey measures -->
+        <div class="row nowrap body-ctl control">
+          <label for="body-name">Object</label>
+          <input type="text" id="body-name" class="grow" maxlength="64" spellcheck="false" placeholder="rigid body name, e.g. box"
+                 title="The rigid body name as in Motive (case too), for example box or robot_trunk">
+          <button class="btn" id="btn-body" title="Read this rigid body instead (clears the live survey)">Change object</button>
+        </div>
         <h2>Survey since the last clear <span class="sub" id="s-where">· whole space</span></h2>
         <div class="stats">
           <div class="stat"><div class="label">Rate</div><div class="value" id="s-rate">–</div></div>

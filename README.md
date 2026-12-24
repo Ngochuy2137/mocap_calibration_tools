@@ -147,7 +147,7 @@ then the scoring zone that the numbers count in.
 rate) or `NO DATA` (no frame for more than 0.2 s). The status and the **Rate** number use
 the frames of the last 0.5 s, so they show the newest state.
 
-**Object (top bar, Live tab):** the rigid body that is read now. To read another one, type
+**Object (top of the Survey card, Live tab):** the rigid body that is read now. To read another one, type
 its name as in Motive (case too, for example `robot_trunk`) and press **Change object** or
 Enter. This clears the live survey, so the page asks first when the survey has frames that
 were not saved. Like Save and Clear, it is hidden on computers that may only view (with

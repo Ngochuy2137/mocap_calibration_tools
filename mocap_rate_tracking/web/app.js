@@ -28,7 +28,6 @@ function showTab() {
     $(t).classList.toggle("active", t === tab);
     $("tab-" + t).classList.toggle("active", t === tab);
   }
-  document.body.classList.toggle("saved-tab", tab === "saved");   // the object box is for Live only
   if (tab === "saved") loadSaves();
   D.dirty = true;
 }
