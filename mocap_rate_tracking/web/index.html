@@ -93,17 +93,14 @@
           <div class="stat wide"><div class="label">Last position (m)</div><div class="value" id="s-pos">–</div></div>
         </div>
         <div class="actions" style="margin-top: 14px">
-          <!-- Start / Pause first: it decides which frames are scored; then Save (with its name) and Clear -->
-          <div class="row nowrap start-row">
-            <button class="btn control primary" id="btn-start" title="Start or pause scoring (for every browser)">Start <kbd>p</kbd></button>
-            <span class="scoring-state paused" id="s-scoring" role="status">Paused: not scoring</span>
-          </div>
+          <!-- in the order of use (as in recording tools): the scoring state, one big Start / Pause
+               button (the only filled button), then the name and the two data actions side by side -->
+          <span class="pill wait scoring-pill" id="s-scoring" role="status"><span class="dot"></span><span id="s-scoring-text">Paused: not scoring</span></span>
+          <button class="btn control primary big" id="btn-start" title="Start or pause scoring (for every browser)">▶ Start <kbd>p</kbd></button>
+          <input type="text" id="save-name" class="control" placeholder="Save name (optional), e.g. throw_01" aria-label="Save name">
           <div class="row nowrap control">
-            <input type="text" id="save-name" class="grow" placeholder="Name (optional), e.g. throw_01" aria-label="Save name">
-            <button class="btn primary" id="btn-save">Save data <kbd>s</kbd></button>
-          </div>
-          <div class="row nowrap">
-            <button class="btn control grow" id="btn-clear">Clear old data <kbd>c</kbd></button>
+            <button class="btn grow" id="btn-save">Save data <kbd>s</kbd></button>
+            <button class="btn grow" id="btn-clear">Clear old data <kbd>c</kbd></button>
           </div>
         </div>
         <p class="note view-only-note">View only. Start, Save and Clear work only on the computer that runs the tool.</p>

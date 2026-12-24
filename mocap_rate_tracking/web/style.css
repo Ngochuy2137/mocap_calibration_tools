@@ -147,13 +147,10 @@ canvas.map { height: 260px; }
 .row input.grow { flex: 1; min-width: 0; }
 .row .btn { white-space: nowrap; }
 .note.paused-note { color: var(--accent); font-weight: 600; }
-/* Start / Pause and the scoring state next to it */
-.start-row { align-items: center; }
-.scoring-state { font-weight: 600; font-size: 0.875rem; }
-.scoring-state.paused { color: var(--ink2); }
-.scoring-state.waiting { color: #b25e00; }
-.scoring-state.scoring { color: var(--good); }
-.view-only .start-row { display: flex; }
+/* Start / Pause: the scoring state (same pill as the top bar), then one big button */
+.scoring-pill { justify-content: center; border-radius: 8px; }
+.btn.big { min-height: 48px; font-size: 1.0625rem; }
+.actions > input[type=text] { width: 100%; }
 .switch { display: flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; }
 .switch input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
 .switch input:disabled, table.zone input:disabled { cursor: not-allowed; opacity: 0.6; }
