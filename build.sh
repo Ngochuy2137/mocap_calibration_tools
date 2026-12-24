@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the C++ part of the tools (vrpn_stream). Needs g++, make and git; no sudo.
+# Build the C++ part of the tools (vrpn_stream and mocap_record). Needs g++, make and git; no sudo.
 # The VRPN library is built from source in build/vrpn. If $VRPN_SRC points to a
 # VRPN source checkout, that one is used instead of a new download.
 # If cmake is missing, it is installed with pip into build/cmake_venv.
@@ -27,4 +27,6 @@ QUAT=$(find "$B/vrpn_build" -name libquat.a | head -1)
 
 g++ -O2 -o "$B/vrpn_stream" "$ROOT/mocap_rate_tracking/vrpn_stream.cpp" -I "$SRC" -I "$B/vrpn_build" \
   "$B/vrpn_build/libvrpn.a" "$QUAT" -lpthread
-echo "Built $B/vrpn_stream"
+g++ -O2 -o "$B/mocap_record" "$ROOT/mocap_record/mocap_record.cpp" -I "$SRC" -I "$B/vrpn_build" \
+  "$B/vrpn_build/libvrpn.a" "$QUAT" -lpthread
+echo "Built $B/vrpn_stream and $B/mocap_record"

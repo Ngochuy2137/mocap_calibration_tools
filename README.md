@@ -17,6 +17,11 @@ picture above shows the page while a box is thrown through the zone.
 The tool is `mocap_rate_tracking/mocap_rate_web.py`: a small Python program that shows the
 page in a web browser. It reads the VRPN stream of Motive directly, so it needs no ROS.
 
+A second, smaller tool, `mocap_record`, records every frame of one rigid body to a CSV file
+on any Linux computer, for example the computer of a robot that uses the mocap data, and
+prints a report: lost frames, late frames and where the body was when frames were lost.
+See [3. mocap_record](#3-mocap_record-record-on-any-computer).
+
 ## Table of contents
 
 - [1. Setup](#1-setup)
@@ -32,6 +37,7 @@ page in a web browser. It reads the VRPN stream of Motive directly, so it needs 
   - [2.3. Read the page](#23-read-the-page)
   - [2.4. Saved files](#24-saved-files)
   - [2.5. Problems](#25-problems)
+- [3. mocap_record (record on any computer)](#3-mocap_record-record-on-any-computer)
 
 ## 1. Setup
 
@@ -111,7 +117,8 @@ bash build.sh
 ```
 
 `build.sh` downloads the VRPN source into `build/vrpn`, builds it, and writes
-`build/vrpn_stream`. Expected last line: `Built .../build/vrpn_stream`. If you already have
+`build/vrpn_stream` and `build/mocap_record`. Expected last line:
+`Built .../build/vrpn_stream and .../build/mocap_record`. If you already have
 a VRPN source checkout, set `VRPN_SRC` to it to skip the download, for example
 `VRPN_SRC=$(pwd)` in that checkout.
 
@@ -289,3 +296,38 @@ Each save is a folder `recordings/saves/<name>/` (not in git):
 | `NO DATA`, but Motive shows the body tracked (for example after cameras were switched to MJPEG and back) | The VRPN sender of Motive is stuck. In Motive, open View → Data Streaming Pane and turn **Broadcast VRPN Data** off and on. If that does not help, save the project and restart Motive. |
 | The buttons Save, Clear, Rename and Delete are missing ("View only") | The tool was started with `--view-only-others`, and this is not the tool computer. Use the page on the tool computer to change data. |
 | Another computer cannot open the page at all | A firewall on the tool computer blocks port 8780 (section 2.2), or the computer is not in the mocap network. |
+
+## 3. mocap_record (record on any computer)
+
+`mocap_record` records every frame of one rigid body, as this computer receives it, until
+you press Ctrl+C. Use it on the computer that uses the mocap data (for example a robot on
+Wi-Fi), to see whether frames are lost or late there, for example while someone throws the
+object. It only listens to Motive. On that computer, get this repository and run
+`bash build.sh` (sections [1.4](#14-get-the-code) and [1.5](#15-build)); it builds
+`build/mocap_record`.
+
+Record, from the root of this repository (replace `<Motive PC IP>`; `box` is the rigid
+body name in Motive):
+
+```bash
+build/mocap_record box@<Motive PC IP>
+```
+
+It prints the number of frames received in each second (expected: the Motive frame rate,
+for example 120; 0 means Motive sends nothing, for example because it cannot see the body).
+Press Ctrl+C to stop. The file `mocap_record_<date>_<time>.csv` (in the current folder; a
+second argument gives another file name) has one row per frame: `stamp` (time Motive took
+the frame, Motive PC clock), `receive` (time this computer got it), `x, y, z` (m) and
+`qx, qy, qz, qw` (orientation). The two clocks are not synchronised, so only differences
+inside one column have a meaning.
+
+Report (needs Python 3 with numpy):
+
+```bash
+python3 mocap_record/mocap_record_report.py mocap_record_<date>_<time>.csv
+```
+
+It prints the frame rate, the lost frames (gaps in the Motive frame times), the spread of
+the time between received frames (network jitter), the extra delay on top of the fastest
+frame, frozen frames (the same pose sent again) and the longest gaps with the position of
+the body at that moment.
