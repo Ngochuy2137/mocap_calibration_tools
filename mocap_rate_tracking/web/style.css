@@ -38,6 +38,12 @@ header {
 }
 header h1 { font-size: 1.25rem; margin: 0; font-weight: 650; }
 header .source { color: var(--ink2); font-size: 0.95rem; }
+/* the object (rigid body) box in the top bar: Live tab only */
+.body-ctl { display: inline-flex; align-items: center; gap: 8px; }
+.body-ctl label { color: var(--ink2); font-size: 0.95rem; }
+header .body-ctl input { flex: none; width: 150px; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; }
+header .body-ctl .btn.small { min-height: 34px; white-space: nowrap; }
+body.saved-tab .body-ctl { display: none; }
 /* the two tabs: one control of two buttons; the tab you are on is filled blue,
    the other has a border and a light gray face, so both read as buttons */
 nav { display: flex; gap: 4px; margin-left: 16px; padding: 3px; background: #eceef1; border: 1px solid var(--border); border-radius: 10px; }

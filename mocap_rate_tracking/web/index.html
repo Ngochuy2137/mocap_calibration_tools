@@ -10,6 +10,12 @@
 <header>
   <h1>Mocap rate tracking</h1>
   <span class="source" id="source"></span>
+  <span class="body-ctl control" id="body-ctl">
+    <label for="body-name">Object</label>
+    <input type="text" id="body-name" maxlength="64" spellcheck="false" placeholder="rigid body name"
+           title="The rigid body name as in Motive (case too), for example box or robot_trunk">
+    <button class="btn small" id="btn-body" title="Read this rigid body instead (clears the live survey)">Change object</button>
+  </span>
   <span class="pill wait" id="pill" role="status"><span class="dot"></span><span id="pill-text">Connecting</span></span>
   <nav>
     <a href="#/live" id="tab-live">Live</a>

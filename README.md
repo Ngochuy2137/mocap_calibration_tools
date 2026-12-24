@@ -114,7 +114,8 @@ python3 mocap_rate_tracking/mocap_rate_web.py --body box --server 192.168.1.10
 Expected output: `Reading box@192.168.1.10. Open http://localhost:8780 ...`. Press Ctrl+C
 to stop. Options:
 
-- `--body`: rigid body name in Motive; `--server`: IP address of the Motive PC;
+- `--body`: rigid body name in Motive at the start (the page can change it, see 3.3);
+  `--server`: IP address of the Motive PC;
 - `--fps`: Motive frame rate (default 120);
 - `--port`: web port (default 8780);
 - `--allow`: networks that may open the page (default `192.168.1.0/24`; the tool computer itself is
@@ -145,6 +146,11 @@ then the scoring zone that the numbers count in.
 **Top bar (status):** `WAITING` (no frame yet), `OK`, `LOW RATE` (under 95% of the frame
 rate) or `NO DATA` (no frame for more than 0.2 s). The status and the **Rate** number use
 the frames of the last 0.5 s, so they show the newest state.
+
+**Object (top bar, Live tab):** the rigid body that is read now. To read another one, type
+its name as in Motive (case too, for example `robot_trunk`) and press **Change object** or
+Enter. This clears the live survey, so the page asks first when the survey has frames that
+were not saved. Only the computer that runs the tool (the tool computer) can change it.
 
 **Frames received per second** (30 s window, one dot per sample, 10 samples per second):
 
@@ -222,8 +228,8 @@ cameras toward them, or add markers to the body, then press Clear and walk the a
 Lost frames are found from the Motive frame times, so they show what Motive did not send.
 A slow network shows as a lower rate line without lost frames.
 
-**Saved surveys** tab: the list of saves (newest first, with frames, lost percent and
-duration). Select one to see its charts, with the time from the start of the save. The
+**Saved surveys** tab: the list of saves (newest first, with the object, frames, lost
+percent and duration; saves made before the object box have no object name). Select one to see its charts, with the time from the start of the save. The
 charts and maps work as on the Live tab; on a zoomed time chart, shift+drag moves the
 zoomed range. The buttons **Rename**, **Download CSV** and **Delete** (asks first) act on
 the selected save.

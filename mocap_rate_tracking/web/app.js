@@ -28,6 +28,7 @@ function showTab() {
     $(t).classList.toggle("active", t === tab);
     $("tab-" + t).classList.toggle("active", t === tab);
   }
+  document.body.classList.toggle("saved-tab", tab === "saved");   // the object box is for Live only
   if (tab === "saved") loadSaves();
   D.dirty = true;
 }
@@ -40,7 +41,10 @@ const L = {epoch: 0, cursor: [0, 0, 0], log: [], gaps: [], rate: [], stats: null
            // they stop: times are then shown from the moment of the stop (pausedAt), and panEnd
            // is the right edge of the window in those times. zoomed: the window is span seconds
            // wide (a range marked with the mouse) instead of the 30 s history.
-           follow: true, pausedAt: 0, panEnd: 0, dragFrom: 0, ref: 0, zoomed: false, span: 0};
+           follow: true, pausedAt: 0, panEnd: 0, dragFrom: 0, ref: 0, zoomed: false, span: 0,
+           // body: the rigid body read now; savedFrames: frames of this survey at the last Save
+           // from this page (to warn before a switch drops frames that were not saved)
+           body: "", savedFrames: 0};
 
 function serverNow() { return L.msgNow + (performance.now() - L.msgLocal) / 1000; }
 
@@ -178,6 +182,9 @@ async function connect() {
                     fps: s.fps, history: s.history, keep: s.keep, msgNow: s.now, msgLocal: performance.now()});
   if (newSurvey) resumeFollow();   // a new survey (after Clear) starts with the auto-scroll on
   if (newSurvey) MP.pauses = mapPaused() ? [[-Infinity, null]] : [];   // still paused after Clear
+  if (newSurvey) L.savedFrames = 0;
+  L.body = s.body;
+  if (document.activeElement !== $("body-name")) $("body-name").value = s.body;
   LM = newMapStore();
   addToMaps(LM, s.log, s.gaps, true);
   $("source").textContent = `${s.body} @ ${s.server}`;
@@ -311,9 +318,31 @@ $("btn-save").onclick = async () => {
   try {
     const r = await api("/api/save", {name: $("save-name").value.trim()});
     $("save-name").value = "";
+    L.savedFrames = r.frames;
     toast(`Saved ${r.frames} frames as "${r.name}".`);
   } catch (e) { toast("Not saved: " + e.message); }
 };
+// Change object: read another rigid body. The server clears the live survey, so ask first
+// when it has frames that were not saved from this page.
+$("btn-body").onclick = async () => {
+  const name = $("body-name").value.trim();
+  if (!name) { toast("Type the rigid body name first."); return; }
+  if (name === L.body) { toast(`Already reading "${name}".`); return; }
+  const frames = L.stats ? L.stats.all ? L.stats.all.frames : L.stats.frames : 0;
+  const unsaved = frames - L.savedFrames;
+  if (unsaved > 0 && !confirm(`Switching to "${name}" clears the live survey: ${unsaved} frames are not saved.\n\n`
+      + "Press Cancel, then Save data, to keep them. Press OK to switch now.")) return;
+  try {
+    const r = await api("/api/body", {body: name});
+    L.body = r.body; $("body-name").value = r.body; $("body-name").blur();
+    toast(`Now reading "${r.body}". A new survey starts.`);
+  } catch (e) { toast("Not changed: " + e.message); }
+};
+$("body-name").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("btn-body").click();
+  if (e.key === "Escape") { $("body-name").value = L.body; $("body-name").blur(); }
+});
+
 document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" || e.ctrlKey || e.altKey || e.metaKey) return;
   if (!$("live").classList.contains("active")) return;
@@ -507,8 +536,9 @@ async function loadSaves() {
     const li = document.createElement("li");
     li.dataset.name = s.name;
     li.className = s.name === D.name ? "active" : "";
-    const meta = s.frames !== undefined
-      ? `${s.saved.replace("T", " ")} · ${s.frames} frames · ${s.lost_percent}% lost · ${s.duration_s} s` : s.saved.replace("T", " ");
+    const obj = s.body ? `${s.body} · ` : "";   // old saves have no body name
+    const meta = obj + (s.frames !== undefined
+      ? `${s.saved.replace("T", " ")} · ${s.frames} frames · ${s.lost_percent}% lost · ${s.duration_s} s` : s.saved.replace("T", " "));
     li.innerHTML = `<div class="name"></div><div class="meta"></div>`;
     li.querySelector(".name").textContent = s.name;
     li.querySelector(".meta").textContent = meta;
@@ -535,6 +565,11 @@ async function select(name) {
   D.maps = newMapStore();
   addToMaps(D.maps, d.log, d.gaps);
   const s = d.stats, i = d.info;
+  if (i.body) {   // the object of the save (old saves have none)
+    const sub = document.createElement("span");
+    sub.className = "sub"; sub.textContent = ` · object ${i.body}`;
+    $("d-title").appendChild(sub);
+  }
   showZone(s.zone);
   $("d-stats").innerHTML = `
     <div class="stat"><div class="label">Duration</div><div class="value">${(i.duration_s ?? 0).toFixed(1)} <small>s</small></div></div>
