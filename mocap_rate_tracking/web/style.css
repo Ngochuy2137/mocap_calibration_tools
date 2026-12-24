@@ -150,6 +150,9 @@ canvas.map { height: 260px; }
 /* Start / Pause: the scoring state (same pill as the top bar), then one big button */
 .scoring-pill { justify-content: center; border-radius: 8px; }
 .btn.big { min-height: 48px; font-size: 1.0625rem; }
+.btn.stop { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn.stop:hover { background: #b42324; }
+.btn.stop kbd { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.45); color: #fff; }
 .actions > input[type=text] { width: 100%; }
 .switch { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; }
 .switch:has(input:disabled) { color: var(--ink2); cursor: not-allowed; }

@@ -130,7 +130,9 @@ function showStart() {
   const s = L.stats || {}, on = !!s.started;
   const state = s.scoring || (on ? "scoring" : "paused");
   $("btn-start").innerHTML = (on ? "❚❚ Pause" : "▶ Start") + " <kbd>p</kbd>";
-  $("btn-start").classList.toggle("primary", !on);   // filled while paused: the next step is Start
+  // Always filled, as in time trackers (Clockify: START blue, STOP red): blue Start, red Pause
+  $("btn-start").classList.toggle("primary", !on);
+  $("btn-start").classList.toggle("stop", on);
   $("s-scoring-text").textContent = SCORING_TEXT[state] || state;
   $("s-scoring").className = "pill scoring-pill " + ({paused: "wait", waiting: "low", scoring: "ok"}[state] || "wait");
 }
