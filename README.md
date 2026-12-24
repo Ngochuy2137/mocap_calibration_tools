@@ -14,40 +14,35 @@ It shows every frame as a point on maps of the zone. A green point means the tra
 is good. A red point is a lost frame. Each survey can be saved and viewed again later. The
 picture above shows the page while a box is thrown through the zone.
 
-The tool reads the VRPN stream of Motive directly, so it needs no ROS.
+The tool is `mocap_rate_tracking/mocap_rate_web.py`: a small Python program that shows the
+page in a web browser. It reads the VRPN stream of Motive directly, so it needs no ROS.
 
 ## Table of contents
 
-- [1. Tools](#1-tools)
-- [2. Setup](#2-setup)
-  - [2.1. Before you start](#21-before-you-start)
-  - [2.2. VRPN and the Motive settings](#22-vrpn-and-the-motive-settings)
-  - [2.3. Where to run the tool](#23-where-to-run-the-tool)
-  - [2.4. Get the code](#24-get-the-code)
-  - [2.5. Build](#25-build)
-  - [2.6. Python](#26-python)
-- [3. mocap_rate_tracking (web page)](#3-mocap_rate_tracking-web-page)
-  - [3.1. Run it](#31-run-it)
-  - [3.2. Open the page](#32-open-the-page)
-  - [3.3. Read the page](#33-read-the-page)
-  - [3.4. Saved files](#34-saved-files)
-  - [3.5. Problems](#35-problems)
+- [1. Setup](#1-setup)
+  - [1.1. Before you start](#11-before-you-start)
+  - [1.2. VRPN and the Motive settings](#12-vrpn-and-the-motive-settings)
+  - [1.3. Where to run the tool](#13-where-to-run-the-tool)
+  - [1.4. Get the code](#14-get-the-code)
+  - [1.5. Build](#15-build)
+  - [1.6. Python](#16-python)
+- [2. mocap_rate_tracking (web page)](#2-mocap_rate_tracking-web-page)
+  - [2.1. Run it](#21-run-it)
+  - [2.2. Open the page](#22-open-the-page)
+  - [2.3. Read the page](#23-read-the-page)
+  - [2.4. Saved files](#24-saved-files)
+  - [2.5. Problems](#25-problems)
 
-## 1. Tools
+## 1. Setup
 
-| Folder | What it does |
-|---|---|
-| `mocap_rate_tracking/` | Live frame rate of one rigid body and maps of where frames are lost, as a web page (`mocap_rate_web.py`). Walk around with the body to find the parts of the area the cameras do not cover well. Saves surveys and shows them again |
-
-## 2. Setup
-
-### 2.1. Before you start
+### 1.1. Before you start
 
 - A Linux computer on the same network as the Motive PC. The tool runs there, so this
-  README calls it the **tool computer**; you look at it in a web browser on that computer or on another
-  computer of the mocap network. See [2.3. Where to run the tool](#23-where-to-run-the-tool).
+  README calls it the **tool computer**. You look at the page in a web browser on that
+  computer or on another computer of the mocap network. See
+  [1.3. Where to run the tool](#13-where-to-run-the-tool).
 - In Motive: VRPN streaming on, and the rigid body you want to track created and active.
-  See [2.2. VRPN and the Motive settings](#22-vrpn-and-the-motive-settings).
+  See [1.2. VRPN and the Motive settings](#12-vrpn-and-the-motive-settings).
 - Python 3.7 or newer, g++, make, cmake and git. On Ubuntu, install them with:
 
   ```bash
@@ -58,7 +53,7 @@ The tool reads the VRPN stream of Motive directly, so it needs no ROS.
   `python3-venv` package on Ubuntu.
 - conda is **not** needed.
 
-### 2.2. VRPN and the Motive settings
+### 1.2. VRPN and the Motive settings
 
 VRPN is a network protocol (with an open-source library) for streaming tracker data.
 Motive has a built-in VRPN server, so any computer on the mocap network can read the
@@ -75,17 +70,17 @@ or the computer that feeds the data into a robot policy, for example the robot i
   as a ROS topic, `/vrpn_mocap/<rigid body name>/pose`.
 
 The only setup in Motive is to turn on VRPN streaming in the Streaming pane, as in the
-picture: **Broadcast VRPN Data** on (port 3883, the default). Our setup also has
-**Broadcast Frame Data** on, as in the picture. Also, do not start a rigid
+picture: **Broadcast VRPN Data** on (port 3883, the default). The other switches in the
+picture are for other OptiTrack streams; this tool does not use them. Do not start a rigid
 body name with a digit, because `vrpn_mocap` cannot use such names.
 
 ![The Streaming pane of Motive 2.3 with Broadcast VRPN Data on](docs/images/motive_streaming_pane.png)
 
-### 2.3. Where to run the tool
+### 1.3. Where to run the tool
 
 Run the tool on a computer that is connected to the mocap network **by an Ethernet
-cable** (the tool computer). Other computers, for example a laptop on Wi-Fi, only open the web
-page to look at it.
+cable**. Other computers, for example a laptop on Wi-Fi, only open the web page to look
+at it.
 
 Why: the tool counts lost frames from the frames it receives. On a cable the network
 loses almost nothing, so the lost frames you see are frames that Motive did not send:
@@ -93,10 +88,10 @@ places the cameras do not cover well. On Wi-Fi, frames lost or delayed by the ra
 add to them, and you cannot tell the two causes apart.
 
 A laptop (also a Mac) can still be used to watch the page while you walk with the body:
-join the mocap network (cable, or its Wi-Fi) and open `http://<tool computer IP>:8780`. Nothing
-needs to be installed on the laptop.
+join the mocap network (cable, or its Wi-Fi) and open `http://<tool computer IP>:8780`.
+Nothing needs to be installed on the laptop.
 
-### 2.4. Get the code
+### 1.4. Get the code
 
 Run in the folder where you keep your checkouts (use the URL of this repository):
 
@@ -107,7 +102,7 @@ cd mocap_calibration_tools
 
 All commands below run from this folder (the root of the repository).
 
-### 2.5. Build
+### 1.5. Build
 
 Run once:
 
@@ -120,12 +115,12 @@ bash build.sh
 a VRPN source checkout, set `VRPN_SRC` to it to skip the download, for example
 `VRPN_SRC=$(pwd)` in that checkout.
 
-### 2.6. Python
+### 1.6. Python
 
 The tool uses only Python's standard library, so the system `python3` is enough. Nothing
 else to install.
 
-## 3. mocap_rate_tracking (web page)
+## 2. mocap_rate_tracking (web page)
 
 The tool runs on the tool computer, which receives the Motive stream, and shows a web page.
 Only the tool computer itself and computers of the networks in `--allow` can open it. There
@@ -133,12 +128,12 @@ is no login:
 
 - Every computer that can open the page can use every button: Save, Clear, Rename and
   Delete, as on the tool computer.
-- With `--view-only-others`, only the tool computer can change data. Other computers then only view:
-  they see the live survey and the saved surveys and can download a CSV, but the buttons
+- With `--view-only-others`, only the tool computer can change data. Other computers then
+  only view: they see the live survey and the saved surveys and can download a CSV, but the buttons
   that change data are hidden, and the tool refuses these actions from them. The page
   shows "View only" at the top right.
 
-### 3.1. Run it
+### 2.1. Run it
 
 From the root of this repository, on the tool computer. Replace `<Motive PC IP>` with the
 IP address of the Motive PC, for example `192.168.1.10`:
@@ -150,16 +145,17 @@ python3 mocap_rate_tracking/mocap_rate_web.py --body box --server <Motive PC IP>
 Expected output: `Reading box@<Motive PC IP>. Open http://localhost:8780 ...`. Press Ctrl+C
 to stop. Options:
 
-- `--body`: rigid body name in Motive at the start (the page can change it, see 3.3);
+- `--body`: rigid body name in Motive at the start (the page can change it, see 2.3);
   `--server`: IP address of the Motive PC (needed);
 - `--fps`: Motive frame rate (default 120);
 - `--port`: web port (default 8780);
 - `--allow`: networks that may open the page, comma separated, for example
   `192.168.1.0/24` (default: the private networks `10.0.0.0/8`, `172.16.0.0/12` and
-  `192.168.0.0/16`; the tool computer itself is always allowed). Other computers get "403 Forbidden".
+  `192.168.0.0/16`; the tool computer itself is always allowed). Other computers get
+  "403 Forbidden".
 - `--view-only-others`: only the tool computer can change data; other computers can only view.
 
-### 3.2. Open the page
+### 2.2. Open the page
 
 - On the tool computer: http://localhost:8780
 - On another computer of the mocap network: `http://<tool computer IP>:8780`
@@ -168,7 +164,7 @@ Everyone sees the same live survey. If a firewall on the tool computer blocks th
 allow it only from the mocap network, for example
 `sudo ufw allow from 192.168.1.0/24 to any port 8780 proto tcp`.
 
-### 3.3. Read the page
+### 2.3. Read the page
 
 The picture at the top of this README shows the Live tab after one throw of a box.
 
@@ -181,8 +177,8 @@ then the scoring zone that the numbers count in.
 rate) or `NO DATA` (no frame for more than 0.2 s). The status and the **Rate** number use
 the frames of the last 0.5 s, so they show the newest state.
 
-**Object (top of the Survey card, Live tab):** the rigid body that is read now. To read another one, type
-its name as in Motive (case too, for example `robot_trunk`) and press **Change object** or
+**Object (top of the Survey card, Live tab):** the rigid body that is read now. To read
+another one, type its name as in Motive (case too, for example `robot_trunk`) and press **Change object** or
 Enter. This clears the live survey, so the page asks first when the survey has frames that
 were not saved. Like Save and Clear, it is hidden on computers that may only view (with
 `--view-only-others`).
@@ -205,7 +201,7 @@ as the maps (below). A hole is a gap of more than 0.5 s.
 - **Mouse on a chart:** a vertical line marks that time on both charts, the lower left
   corner shows the rate and the height at that time, and each map shows the frame at that
   time as a purple dot.
-- **Zoom** (as in W&B line charts): drag across a chart to mark a time range; both charts
+- **Zoom:** drag across a chart to mark a time range; both charts
   then show only that range. Double-click a chart, or press **Reset zoom** (above the
   chart, shown while zoomed), to see the whole window again.
 - **Scroll back in time:** shift+drag a chart left or right (up to 1 hour back). A zoom or
@@ -231,8 +227,8 @@ since the last clear, one point per frame.
   that browser.
 - **Axes** button: sets the axis ranges of that map in metres (an empty box is automatic;
   **Automatic** clears all four). A map with set ranges shows exactly that range, not at
-  1:1 scale. The ranges are saved on the tool computer in `recordings/map_ranges.json` and used on
-  every computer, also after a restart.
+  1:1 scale. The ranges are saved on the tool computer in `recordings/map_ranges.json`
+  and used on every computer, also after a restart.
 
 **Survey since the last clear** (right, top): rate, lost frames, frames received, gaps and
 last position. If a scoring zone is set, lost frames, frames and gaps count only inside it.
@@ -253,23 +249,23 @@ range. The survey numbers (here and in saved surveys) count only the frames insi
 gap counts when the frame before or after it is inside. Drag the corners 1-4 on its map, or
 type the corners and z in the table, then press **Save zone**; **Whole space** removes the
 zone. The small red (+x) and green (+y) arrows mark the centre of the zone. The zone is
-saved on the tool computer in `recordings/score_zone.json`. The list of saved surveys shows the
-numbers of the whole space.
+saved on the tool computer in `recordings/score_zone.json`. The list of saved surveys
+shows the numbers of the whole space.
 
 **How to survey:** walk slowly with the rigid body through the whole area you need, at
-every height you need (for a thrown box: also low, near the floor, where it is caught).
+every height you need (also low, near the floor, if objects are caught or land there).
 Areas with red hollow points, dashed red lines and crosses are covered badly: turn or move
 cameras toward them, or add markers to the body, then press Clear and walk the area again.
 Lost frames are found from the Motive frame times, so they show what Motive did not send.
 A slow network shows as a lower rate line without lost frames.
 
 **Saved surveys** tab: the list of saves (newest first, with the object, frames, lost
-percent and duration; older saves have no object name). Select one to see its charts,
-with the time from the start of the save. The charts and maps work as on the Live tab; on a zoomed time chart, shift+drag moves the
-zoomed range. The buttons **Rename**, **Download CSV** and **Delete** (asks first) act on
+percent and duration). Select one to see its charts, with the time from the start of the
+save. The charts and maps work as on the Live tab; on a zoomed time chart, shift+drag
+moves the zoomed range. The buttons **Rename**, **Download CSV** and **Delete** (asks first) act on
 the selected save.
 
-### 3.4. Saved files
+### 2.4. Saved files
 
 Each save is a folder `recordings/saves/<name>/` (not in git):
 
@@ -277,21 +273,19 @@ Each save is a folder `recordings/saves/<name>/` (not in git):
   `receive` (time this computer got it), `x, y, z` (m), `qx, qy, qz, qw` (orientation),
   `interpolated`: `0` for a frame from Motive, `1` for a lost frame estimated on a straight
   line between the frames around a gap of at most 0.5 s (the quaternion is normalised).
-  Use only rows with `interpolated` = 0 when you need measured data. Files saved before
-  24/12/2026 have no `interpolated` column: all their rows are frames from Motive;
-- `info.json`: save time, object (rigid body name; missing in older saves), frames, lost frames, lost percent, duration (s). These numbers,
-  like all numbers on the page, count only frames from Motive, never estimated rows;
-- `window.png`: only in old saves, made by a window version of the tool that was removed
-  on 24/12/2026. The page does not use it.
+  Use only rows with `interpolated` = 0 when you need measured data;
+- `info.json`: save time, object (rigid body name), frames, lost frames, lost percent,
+  duration (s). These numbers, like all numbers on the page, count only frames from
+  Motive, never estimated rows.
 
-### 3.5. Problems
+### 2.5. Problems
 
 | What you see | What to check |
 |---|---|
-| `.../build/vrpn_stream is missing: run build.sh first` | Run `bash build.sh` (section 2.5). |
+| `.../build/vrpn_stream is missing: run build.sh first` | Run `bash build.sh` (section 1.5). |
 | `OSError: [Errno 98] Address already in use` | Another program uses port 8780, often an older copy of this tool. Stop it, or start with another port, for example `--port 8781`. |
 | The page stays at `NO DATA` or `WAITING` | In Motive: VRPN streaming is on and the rigid body is active and seen by the cameras. The `--body` name matches the name in Motive exactly (case too). `--server` is the IP address of the Motive PC. This computer can reach it: `ping <Motive PC IP>`. |
 | Another computer gets "403 Forbidden" | Its address is not in `--allow`. Add its network, for example `--allow 192.168.1.0/24`. |
 | `NO DATA`, but Motive shows the body tracked (for example after cameras were switched to MJPEG and back) | The VRPN sender of Motive is stuck. In Motive, open View → Data Streaming Pane and turn **Broadcast VRPN Data** off and on. If that does not help, save the project and restart Motive. |
 | The buttons Save, Clear, Rename and Delete are missing ("View only") | The tool was started with `--view-only-others`, and this is not the tool computer. Use the page on the tool computer to change data. |
-| Another computer cannot open the page at all | A firewall on the tool computer blocks port 8780 (section 3.2), or the computer is not in the mocap network. |
+| Another computer cannot open the page at all | A firewall on the tool computer blocks port 8780 (section 2.2), or the computer is not in the mocap network. |
