@@ -21,10 +21,11 @@ The tool reads the VRPN stream of Motive directly, so it needs no ROS.
 - [1. Tools](#1-tools)
 - [2. Setup](#2-setup)
   - [2.1. Before you start](#21-before-you-start)
-  - [2.2. Where to run the tool](#22-where-to-run-the-tool)
-  - [2.3. Get the code](#23-get-the-code)
-  - [2.4. Build](#24-build)
-  - [2.5. Python](#25-python)
+  - [2.2. VRPN and the Motive settings](#22-vrpn-and-the-motive-settings)
+  - [2.3. Where to run the tool](#23-where-to-run-the-tool)
+  - [2.4. Get the code](#24-get-the-code)
+  - [2.5. Build](#25-build)
+  - [2.6. Python](#26-python)
 - [3. mocap_rate_tracking (web page)](#3-mocap_rate_tracking-web-page)
   - [3.1. Run it](#31-run-it)
   - [3.2. Open the page](#32-open-the-page)
@@ -44,10 +45,9 @@ The tool reads the VRPN stream of Motive directly, so it needs no ROS.
 
 - A Linux computer on the same network as the Motive PC (here: the tool computer, 192.168.1.20). The
   tool runs there; you look at it in a web browser on that computer or on another
-  computer of the mocap network. See [2.2. Where to run the tool](#22-where-to-run-the-tool).
-- In Motive (Streaming pane): "Broadcast Frame Data" on, VRPN streaming on (port 3883),
-  and the rigid body you want to track created and active. The rigid body name must not
-  start with a digit if you also use it with ROS (`vrpn_mocap`).
+  computer of the mocap network. See [2.3. Where to run the tool](#23-where-to-run-the-tool).
+- In Motive: VRPN streaming on, and the rigid body you want to track created and active.
+  See [2.2. VRPN and the Motive settings](#22-vrpn-and-the-motive-settings).
 - Python 3.7 or newer, g++, make, cmake and git. On Ubuntu, install them with:
 
   ```bash
@@ -58,7 +58,30 @@ The tool reads the VRPN stream of Motive directly, so it needs no ROS.
   `python3-venv` package on Ubuntu.
 - conda is **not** needed.
 
-### 2.2. Where to run the tool
+### 2.2. VRPN and the Motive settings
+
+VRPN is a network protocol (with an open-source library) for streaming tracker data.
+Motive has a built-in VRPN server, so any computer on the mocap network can read the
+rigid bodies without installing OptiTrack software.
+
+What you need is just a VRPN client on the computer that uses the mocap data (this tool,
+or the computer that feeds the data into a robot policy, for example the robot itself):
+
+- Without ROS: use the VRPN library, https://github.com/vrpn/vrpn (C++, with Python
+  bindings). A client reads a rigid body by the address `<rigid body name>@<Motive PC IP>`,
+  port 3883. This tool does this: `build.sh` builds a small VRPN client, `build/vrpn_stream`.
+- With ROS 2: use the `vrpn_mocap` package, https://github.com/alvinsunyixiao/vrpn_mocap
+  (install with `sudo apt install ros-<distro>-vrpn-mocap`). It publishes each rigid body
+  as a ROS topic, `/vrpn_mocap/<rigid body name>/pose`.
+
+The only setup in Motive is to turn on VRPN streaming in the Streaming pane, as in the
+picture: **Broadcast VRPN Data** on (port 3883, the default). Our setup also has
+**Broadcast Frame Data** on, as in the picture. Also, do not start a rigid
+body name with a digit, because `vrpn_mocap` cannot use such names.
+
+![The Streaming pane of Motive 2.3 with Broadcast VRPN Data on](docs/images/motive_streaming_pane.png)
+
+### 2.3. Where to run the tool
 
 Run the tool on a computer that is connected to the mocap network **by an Ethernet
 cable** (here: the tool computer). Other computers, for example a laptop on Wi-Fi, only open the web
@@ -73,7 +96,7 @@ A laptop (also a Mac) can still be used to watch the page while you walk with th
 join the mocap network (cable, or its Wi-Fi) and open http://192.168.1.20:8780. Nothing
 needs to be installed on the laptop.
 
-### 2.3. Get the code
+### 2.4. Get the code
 
 The repository is private on GitHub: your GitHub account needs access to it. Run in the
 folder where you keep your checkouts:
@@ -85,7 +108,7 @@ cd mocap_calibration_tools
 
 All commands below run from this folder (the root of the repository).
 
-### 2.4. Build
+### 2.5. Build
 
 Run once:
 
@@ -98,7 +121,7 @@ bash build.sh
 a VRPN source checkout, set `VRPN_SRC` to it to skip the download, for example
 `VRPN_SRC=$(pwd)` in that checkout.
 
-### 2.5. Python
+### 2.6. Python
 
 The tool uses only Python's standard library, so the system `python3` is enough. Nothing
 else to install.
@@ -264,7 +287,7 @@ Each save is a folder `recordings/saves/<name>/` (not in git):
 
 | What you see | What to check |
 |---|---|
-| `.../build/vrpn_stream is missing: run build.sh first` | Run `bash build.sh` (section 2.4). |
+| `.../build/vrpn_stream is missing: run build.sh first` | Run `bash build.sh` (section 2.5). |
 | `OSError: [Errno 98] Address already in use` | Another program uses port 8780, often an older copy of this tool. Stop it, or start with another port, for example `--port 8781`. |
 | The page stays at `NO DATA` or `WAITING` | In Motive: VRPN streaming is on and the rigid body is active and seen by the cameras. The `--body` name matches the name in Motive exactly (case too). `--server` is the IP address of the Motive PC. This computer can reach it: `ping 192.168.1.10`. |
 | Another computer gets "403 Forbidden" | Its address is not in `--allow`. It must be in the mocap network 192.168.1.0/24. |
