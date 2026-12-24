@@ -20,8 +20,9 @@ import threading
 import time
 
 GOOD, BAD = 0, 2           # colour of a point: green, or red if frames were lost just before it
-RATE_WINDOW = 0.5          # s: the rate is the number of frames received in this window,
+RATE_WINDOW = 0.2          # s: a point of the rate line is the frames received in this window,
                            # drawn at the middle of the window (so a drop shows where frames were lost)
+STATUS_WINDOW = 0.5        # s: the status and the Rate number use the frames of the last 0.5 s
 HISTORY = 30.0             # s of rate history kept for the live chart
 
 
@@ -62,6 +63,7 @@ class Survey:
         self.frames = self.lost = 0
         self.zframes = self.zlost = self.zgaps = 0   # inside the scoring zone
         self.last = None
+        self.hz = 0.0              # rate of the last STATUS_WINDOW s
         self._recv = collections.deque()
 
     def add(self, row):
@@ -105,11 +107,16 @@ class Survey:
     def sample_rate(self, now):
         """Add one point to the rate line: frames received in the last RATE_WINDOW s, at the middle
         of that window (now - RATE_WINDOW / 2), so the line has no delay against the maps. Returns
-        the rate of the last RATE_WINDOW s, for the status."""
-        while self._recv and self._recv[0] <= now - RATE_WINDOW:
+        the rate of the last STATUS_WINDOW s (self.hz), for the status."""
+        while self._recv and self._recv[0] <= now - STATUS_WINDOW:
             self._recv.popleft()
-        hz = len(self._recv) / RATE_WINDOW
-        self.rate.append([now - RATE_WINDOW / 2, hz])
+        self.hz = hz = len(self._recv) / STATUS_WINDOW
+        n = 0
+        for t in reversed(self._recv):   # frames of the last RATE_WINDOW s (newest at the right)
+            if t <= now - RATE_WINDOW:
+                break
+            n += 1
+        self.rate.append([now - RATE_WINDOW / 2, n / RATE_WINDOW])
         while self.rate and self.rate[0][0] < now - self.history:
             self.rate.popleft()
         return hz
@@ -119,13 +126,13 @@ class Survey:
             return "WAITING"
         if now - self.last[1] > 0.2:
             return "NO DATA"
-        if self.rate and self.rate[-1][1] < 0.95 * self.fps:
+        if self.rate and self.hz < 0.95 * self.fps:
             return "LOW RATE"
         return "OK"
 
     def stats(self, now):
         total, ztotal = self.frames + self.lost, self.zframes + self.zlost
-        return {"status": self.status(now), "hz": self.rate[-1][1] if self.rate else 0.0,
+        return {"status": self.status(now), "hz": self.hz,
                 # frames, lost frames and gaps inside the scoring zone (everywhere without a zone)
                 "frames": self.zframes, "lost": self.zlost,
                 "lost_percent": round(100 * self.zlost / ztotal, 1) if ztotal else 0.0,

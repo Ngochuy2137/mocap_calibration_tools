@@ -46,8 +46,9 @@ INK, INK2, GRID = "#191919", "#666666", "#e5e5e5"
 BLUE = "#257de0"
 BUTTON_EDGE = "#767676"
 GOOD, BAD = "#0aac23", "#dc3c3d"   # point colours: on time, or first frame after a gap
-RATE_WINDOW = 0.5       # s: the rate line is the number of frames received in this window,
+RATE_WINDOW = 0.2       # s: a point of the rate line is the frames received in this window,
                         # drawn at the middle of the window (so a drop shows where frames were lost)
+STATUS_WINDOW = 0.5     # s: the state text uses the frames of the last 0.5 s
 HISTORY = 30.0          # s shown in the rate chart
 
 
@@ -98,6 +99,7 @@ class Survey:
         self.recv = collections.deque()
         self.rate_t, self.rate_hz = collections.deque(), collections.deque()
         self.last = None
+        self.hz = 0.0   # rate of the last STATUS_WINDOW s, for the state text
         self.message = ""   # last line of the state text, for example "saved ..."
         self.clear()
 
@@ -128,11 +130,12 @@ class Survey:
             self.last = r
 
     def sample_rate(self, now):
-        while self.recv and self.recv[0] <= now - RATE_WINDOW:
+        while self.recv and self.recv[0] <= now - STATUS_WINDOW:
             self.recv.popleft()
-        hz = len(self.recv) / RATE_WINDOW
+        self.hz = hz = len(self.recv) / STATUS_WINDOW
+        n = sum(1 for t in self.recv if t > now - RATE_WINDOW)
         self.rate_t.append(now - RATE_WINDOW / 2)
-        self.rate_hz.append(hz)
+        self.rate_hz.append(n / RATE_WINDOW)
         while self.rate_t and self.rate_t[0] < now - HISTORY:
             self.rate_t.popleft()
             self.rate_hz.popleft()
@@ -277,7 +280,7 @@ def draw(survey, now, hz, lines, state, artists, fps):
     else:
         status = "OK"
     total = survey.frames + survey.lost
-    lines = [f"state   {status}", f"rate    {hz:6.1f} Hz (last {RATE_WINDOW:.1f} s)",
+    lines = [f"state   {status}", f"rate    {hz:6.1f} Hz (last {STATUS_WINDOW:.1f} s)",
              f"frames  {survey.frames}", f"lost    {survey.lost}" + (f" ({100 * survey.lost / total:.1f}%)" if total else ""),
              f"gaps    {len(survey.gaps)} (on the maps)"]
     if survey.last is not None:
@@ -383,7 +386,7 @@ def main():
         folder = save_browser.new_save(saves_dir, rows, survey.frames, survey.lost)
         survey.message = f"saved {len(rows)} frames to\nsaves/{folder.name}/"
         now = time.monotonic()   # redraw with the message, without taking new frames
-        draw(survey, now, survey.rate_hz[-1] if survey.rate_hz else 0.0, lines, state, artists, args.fps)
+        draw(survey, now, survey.hz, lines, state, artists, args.fps)
         fig.savefig(folder / "window.png", dpi=110)
         print(f"saved {len(rows)} frames to {folder}/")
         return folder
