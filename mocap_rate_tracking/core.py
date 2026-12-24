@@ -10,9 +10,14 @@ around the gap (rows get a 10th value, interpolated: 0 = frame from Motive, 1 = 
 The maps draw estimated points red and hollow. A longer gap gets no estimated rows: the
 maps draw it as a dashed red line. Estimated rows never count as frames received.
 
+A frame is late when it is not lost (its stamp is at most 1.5 periods after the one before)
+but it reached this computer more than 1.5 periods after the frame before it. Its delay is
+that receive gap minus the stamp gap. Late frames come from the network (for example Wi-Fi),
+not from the cameras.
+
 Scoring zone: {"quad": [[x, y] x 4], "z": [min, max]} (metres; z optional, null = no limit).
 The quad is a four-sided area on the floor (top view x-y). The numbers of the survey (frames,
-lost frames, gaps) count only frames inside the zone; a gap counts when the frame before it
+lost frames, gaps, late frames) count only frames inside the zone; a gap counts when the frame before it
 or the frame after it is inside. The maps still show every frame.
 """
 import collections
@@ -47,6 +52,15 @@ def in_zone(zone, x, y, z):
     return inside
 
 
+def late_delay(a, b, period):
+    """Delay (s) of frame b when it is late after frame a, else 0.0: the receive gap minus
+    the stamp gap, when the receive gap is more than 1.5 periods."""
+    recv_gap = b[1] - a[1]
+    if recv_gap <= 1.5 * period:
+        return 0.0
+    return max(recv_gap - (b[0] - a[0]), 0.0)
+
+
 class Survey:
     """Frames since the last clear, with lost frames, gaps, point colours and the rate."""
 
@@ -66,6 +80,8 @@ class Survey:
         self.rate = collections.deque()   # [time, Hz]
         self.frames = self.lost = 0
         self.zframes = self.zlost = self.zgaps = 0   # inside the scoring zone
+        self.late = self.zlate = 0                   # late frames: everywhere, inside the zone
+        self.late_max = self.zlate_max = 0.0         # longest delay of a late frame (s)
         self.last = None
         self.hz = 0.0              # rate of the last STATUS_WINDOW s
         self._recv = collections.deque()
@@ -85,6 +101,14 @@ class Survey:
                 if inside or in_zone(self.zone, *self.last[2:5]):
                     self.zlost += n
                     self.zgaps += 1
+            else:
+                delay = late_delay(self.last, row, self.period)
+                if delay:
+                    self.late += 1
+                    self.late_max = max(self.late_max, delay)
+                    if inside:
+                        self.zlate += 1
+                        self.zlate_max = max(self.zlate_max, delay)
         if inside:
             self.zframes += 1
         self.log.append([recv, x, y, z, GOOD, 0])
@@ -111,7 +135,8 @@ class Survey:
     def set_zone(self, zone):
         """Change the scoring zone and count the frames of this survey again."""
         self.zone = zone or None
-        self.zframes = self.zlost = self.zgaps = 0
+        self.zframes = self.zlost = self.zgaps = self.zlate = 0
+        self.zlate_max = 0.0
         prev = None
         for row in self.rows:
             if row[9]:   # estimated rows are not frames
@@ -122,6 +147,10 @@ class Survey:
                 if gap > 1.5 * self.period and (inside or in_zone(self.zone, *prev[2:5])):
                     self.zlost += int(round(gap / self.period - 1))
                     self.zgaps += 1
+                delay = late_delay(prev, row, self.period) if gap <= 1.5 * self.period else 0.0
+                if delay and inside:
+                    self.zlate += 1
+                    self.zlate_max = max(self.zlate_max, delay)
             if inside:
                 self.zframes += 1
             prev = row
@@ -159,8 +188,13 @@ class Survey:
                 "frames": self.zframes, "lost": self.zlost,
                 "lost_percent": round(100 * self.zlost / ztotal, 1) if ztotal else 0.0,
                 "gaps": self.zgaps, "zone": self.zone,
+                # late frames: received more than 1.5 periods after the frame before (network)
+                "late": self.zlate, "late_max_ms": round(1000 * self.zlate_max, 1),
+                "late_percent": round(100 * self.zlate / self.zframes, 1) if self.zframes else 0.0,
                 "all": {"frames": self.frames, "lost": self.lost, "gaps": len(self.gaps),
-                        "lost_percent": round(100 * self.lost / total, 1) if total else 0.0},
+                        "lost_percent": round(100 * self.lost / total, 1) if total else 0.0,
+                        "late": self.late, "late_max_ms": round(1000 * self.late_max, 1),
+                        "late_percent": round(100 * self.late / self.frames, 1) if self.frames else 0.0},
                 "last": list(self.last[2:5]) if self.last else None,
                 "since_last": round(now - self.last[1], 2) if self.last else None}
 
