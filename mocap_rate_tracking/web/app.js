@@ -114,7 +114,7 @@ function inZone(zone, x, y, z) {
 }
 const MAX_FILL = 0.5;   // s: as in core.py, shorter gaps are filled with estimated points
 // Colour index of a row [t, x, y, z, colour, interpolated, scored]: gray (3) when the server did
-// not score it (paused, or outside the zone while "Score only inside the zone" is on).
+// not score it (paused, or outside the zone while "Score only inside the scoring zone" is on).
 const colourOf = (q) => (q[6] === 0 ? 3 : q[4]);
 
 // Start / Pause (stats.started, the same for every browser): a frame is scored only while
@@ -356,7 +356,7 @@ document.addEventListener("keydown", (e) => {
 api("/api/role").then((r) => document.body.classList.toggle("view-only", !r.can_change));
 
 // ---------------------------------------------------------------- scoring zone
-// A four-sided area on the floor (and an optional z range). With "Score only inside the zone"
+// A four-sided area on the floor (and an optional z range). With "Score only inside the scoring zone"
 // on, only frames inside it are scored (README 3). Edit it on its map (drag the corners) or in
 // the table; Save sends it to the server, which keeps it for every computer. A session uses one
 // zone: zone and switch change only before its first Start (ZLOCK, from stats.zone_locked).
@@ -390,6 +390,7 @@ function setZoneState() {
   $("z-lock-note").hidden = !ZLOCK; $("z-lock-note").textContent = ZONE_LOCKED_TEXT;
   $("z-only").checked = ZONE_ONLY;
   for (const el of document.querySelectorAll("table.zone input, #z-save, #z-only")) el.disabled = ZLOCK;
+  $("z-only-label").title = ZLOCK ? ZONE_LOCKED_TEXT : "On: only frames inside the scoring zone are scored. Off: the whole space is scored (the zone is kept).";
 }
 // The zone of the live session (from the stats); the editor follows it unless edited.
 function showZone(z, only = true, locked = false) {

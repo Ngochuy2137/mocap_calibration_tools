@@ -93,8 +93,10 @@
           <div class="stat wide"><div class="label">Last position (m)</div><div class="value" id="s-pos">–</div></div>
         </div>
         <div class="actions" style="margin-top: 14px">
-          <!-- in the order of use (as in recording tools): the scoring state, one big Start / Pause
+          <!-- in the order of use (as in recording tools): where to score (set before the first Start),
+               the scoring state, one big Start / Pause
                button (the only filled button), then the name and the two data actions side by side -->
+          <label class="switch control" id="z-only-label"><input type="checkbox" id="z-only" checked> Score only inside the scoring zone</label>
           <span class="pill wait scoring-pill" id="s-scoring" role="status"><span class="dot"></span><span id="s-scoring-text">Paused: not scoring</span></span>
           <button class="btn control primary big" id="btn-start" title="Start or pause scoring (for every browser)">▶ Start <kbd>p</kbd></button>
           <input type="text" id="save-name" class="control" placeholder="Save name (optional), e.g. throw_01" aria-label="Save name">
@@ -104,7 +106,7 @@
           </div>
         </div>
         <p class="note view-only-note">View only. Start, Save and Clear work only on the computer that runs the tool.</p>
-        <p class="note control">A frame is scored only after Start, and only inside the zone when "Score only inside the zone"
+        <p class="note control">A frame is scored only after Start, and only inside the zone when "Score only inside the scoring zone"
           is on. Frames that are not scored are drawn gray. The paused time is never scored as lost frames.
           Save keeps the frames since the last clear. Clear starts a new session (Start / Pause stays as it is); frames not saved are dropped.</p>
       </div>
@@ -116,17 +118,16 @@
           <tbody id="z-rows"></tbody>
           <tbody><tr><th>z from / to</th><td><input type="number" step="0.1" id="z-z0"></td><td><input type="number" step="0.1" id="z-z1"></td></tr></tbody>
         </table>
-        <label class="switch control"><input type="checkbox" id="z-only" checked> Score only inside the zone</label>
         <div class="row control" style="margin-top: 10px; align-items: center">
           <button class="btn small primary" id="z-save">Save zone</button>
           <span class="zstate" id="z-state"></span>
         </div>
         <p class="note paused-note" id="z-lock-note" hidden></p>
         <p class="note">The zone is a four-sided area on the floor (drag its corners 1-4 on the map, or type
-          them; the red x and green y arrows mark its centre) and, if set, z from and to. With the switch on, only
-          frames inside it are scored; a gap is scored when the frame before or after it is inside. With the switch
-          off, the zone is kept but the whole space is scored. A session uses one zone: zone and switch change only
-          before its first Start. A save keeps its zone.</p>
+          them; the red x and green y arrows mark its centre) and, if set, z from and to. With "Score only inside the
+          scoring zone" on (above Start), only frames inside it are scored; a gap is scored when the frame before or
+          after it is inside. With it off, the zone is kept but the whole space is scored. A session uses one zone: the zone and that switch
+          change only before its first Start. A save keeps its zone.</p>
       </div>
     </div>
   </section>

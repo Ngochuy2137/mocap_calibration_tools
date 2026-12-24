@@ -181,7 +181,7 @@ what happens over time (rate, height), then where the body went (three maps), th
 Save, Clear), then the scoring zone.
 
 **Scored frames:** a frame is scored (used in the numbers) only after **Start**, and only
-inside the scoring zone when **Score only inside the zone** is on. Frames that are not scored
+inside the scoring zone when **Score only inside the scoring zone** is on. Frames that are not scored
 are still drawn, in gray, and saved.
 
 **Top bar (status):** `WAITING` (no frame yet), `OK`, `LOW RATE` (under 95% of the frame
@@ -261,7 +261,7 @@ its longest delay. Buttons:
 range. Drag the corners 1-4 on its map, or type the corners and z in the table, then press
 **Save zone**. The small red (+x) and green (+y) arrows mark the centre of the zone.
 
-- **Score only inside the zone** (switch): on, only frames inside the zone are scored; a gap
+- **Score only inside the scoring zone** (switch above Start, in the Session card): on, only frames inside the zone are scored; a gap
   is scored when the frame before or after it is inside. Off, the zone is kept but the whole
   space is scored.
 - **One zone per session:** the zone and the switch can change only before the first Start
