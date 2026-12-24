@@ -135,7 +135,7 @@ canvas.map { height: 260px; }
 .stat .value small { font-size: 0.875rem; font-weight: 500; color: var(--ink2); }
 .stat.wide { grid-column: 1 / -1; }
 #s-pos { white-space: pre; }   /* keep the spaces between x, y and z */
-/* the object row at the top of the survey card, split from the survey by a line */
+/* the object row at the top of the session card, split from the session by a line */
 .body-ctl { align-items: center; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
 .body-ctl label { font-weight: 650; }
 .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -147,8 +147,16 @@ canvas.map { height: 260px; }
 .row input.grow { flex: 1; min-width: 0; }
 .row .btn { white-space: nowrap; }
 .note.paused-note { color: var(--accent); font-weight: 600; }
-.sub.paused-tag { color: var(--accent); font-weight: 600; }
-.sym.band::before { content: ""; display: inline-block; width: 16px; height: 10px; background: rgba(120, 126, 134, 0.18); vertical-align: middle; }
+/* Start / Pause and the scoring state next to it */
+.start-row { align-items: center; }
+.scoring-state { font-weight: 600; font-size: 0.875rem; }
+.scoring-state.paused { color: var(--ink2); }
+.scoring-state.waiting { color: #b25e00; }
+.scoring-state.scoring { color: var(--good); }
+.view-only .start-row { display: flex; }
+.switch { display: flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; }
+.switch input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
+.switch input:disabled, table.zone input:disabled { cursor: not-allowed; opacity: 0.6; }
 .legend.row-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .sym.zline::before { content: ""; display: inline-block; width: 16px; border-top: 2px dashed var(--accent); vertical-align: middle; }
 .btn.grow { flex: 1; }
@@ -228,8 +236,8 @@ kbd { background: #eef0f2; border: 1px solid var(--line); border-radius: 4px; pa
 @media (max-width: 1100px) {
   #live.active, #saved.active { grid-template-columns: minmax(0, 1fr); }
   .maps { grid-template-columns: minmax(0, 1fr); }
-  /* one column: the cards of both columns line up, and the survey card (the controls) comes first */
+  /* one column: the cards of both columns line up, and the session card (the controls) comes first */
   #live.active > .column { display: contents; }
-  #survey-card { order: -1; }
+  #session-card { order: -1; }
 }
 .btn.primary kbd { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.45); color: #fff; }

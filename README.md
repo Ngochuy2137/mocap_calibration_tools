@@ -11,7 +11,7 @@ tracking, the tool shows two problems:
 - drops in the frame rate (the ideal rate is 120 Hz).
 
 It shows every frame as a point on maps of the zone. A green point means the tracking there
-is good. A red point is a lost frame. Each survey can be saved and viewed again later. The
+is good. A red point is a lost frame. Each session can be saved and viewed again later. The
 picture above shows the page while a box is thrown through the zone.
 
 The tool is `mocap_rate_tracking/mocap_rate_web.py`: a small Python program that shows the
@@ -88,7 +88,7 @@ Run the tool on a computer that is connected to the mocap network **by an Ethern
 cable**. Other computers, for example a laptop on Wi-Fi, only open the web page to look
 at it.
 
-Why: the tool counts lost frames from the frames it receives. On a cable the network
+Why: the tool finds lost frames from the frames it receives. On a cable the network
 loses almost nothing, so the lost frames you see are frames that Motive did not send:
 places the cameras do not cover well. On Wi-Fi, frames lost or delayed by the radio link
 add to them, and you cannot tell the two causes apart.
@@ -133,10 +133,10 @@ The tool runs on the tool computer, which receives the Motive stream, and shows 
 Only the tool computer itself and computers of the networks in `--allow` can open it. There
 is no login:
 
-- Every computer that can open the page can use every button: Save, Clear, Rename and
+- Every computer that can open the page can use every button: Start, Save, Clear, Rename and
   Delete, as on the tool computer.
 - With `--view-only-others`, only the tool computer can change data. Other computers then
-  only view: they see the live survey and the saved surveys and can download a CSV, but the buttons
+  only view: they see the live session and the saved sessions and can download a CSV, but the buttons
   that change data are hidden, and the tool refuses these actions from them. The page
   shows "View only" at the top right.
 
@@ -167,7 +167,7 @@ to stop. Options:
 - On the tool computer: http://localhost:8780
 - On another computer of the mocap network: `http://<tool computer IP>:8780`
 
-Everyone sees the same live survey. If a firewall on the tool computer blocks the port,
+Everyone sees the same live session. If a firewall on the tool computer blocks the port,
 allow it only from the mocap network, for example
 `sudo ufw allow from 192.168.1.0/24 to any port 8780 proto tcp`.
 
@@ -175,30 +175,34 @@ allow it only from the mocap network, for example
 
 The picture at the top of this README shows the Live tab after one throw of a box.
 
-The page has two tabs, **Live** and **Saved surveys**. The Live tab has two columns. Left:
+The page has two tabs, **Live** and **Saved sessions**. The Live tab has two columns. Left:
 what happens over time (rate, height), then where the body went (three maps), then the
-**Legend** of the marks. Right: the survey since the last clear (numbers, Save, Clear),
-then the scoring zone that the numbers count in.
+**Legend** of the marks. Right: the session since the last clear (numbers, Start / Pause,
+Save, Clear), then the scoring zone.
+
+**Scored frames:** a frame is scored (used in the numbers) only after **Start**, and only
+inside the scoring zone when **Score only inside the zone** is on. Frames that are not scored
+are still drawn, in gray, and saved.
 
 **Top bar (status):** `WAITING` (no frame yet), `OK`, `LOW RATE` (under 95% of the frame
 rate) or `NO DATA` (no frame for more than 0.2 s). The status and the **Rate** number use
 the frames of the last 0.5 s, so they show the newest state.
 
-**Object (top of the Survey card, Live tab):** the rigid body that is read now. To read
+**Object (top of the Session card, Live tab):** the rigid body that is read now. To read
 another one, type its name as in Motive (case too, for example `robot_trunk`) and press **Change object** or
-Enter. This clears the live survey, so the page asks first when the survey has frames that
-were not saved. Like Save and Clear, it is hidden on computers that may only view (with
-`--view-only-others`).
+Enter. This clears the live session and goes back to Pause, so the page asks first when the
+session has scored frames that were not saved. Like Save and Clear, it is hidden on computers
+that may only view (with `--view-only-others`).
 
 **Frames received per second** (30 s window, one dot per sample, 10 samples per second):
 
-- Each dot counts the frames received in the 0.2 s around it (24 frames at 120 Hz; each
+- Each dot is the number of frames received in the 0.2 s around it (24 frames at 120 Hz; each
   lost frame lowers the dot by 5 Hz). So a drop sits where the frames were lost, and the
   line ends 0.1 s before now.
 - The dots should stay on the dashed line (the Motive frame rate). A drop means Motive
   lost the body.
-- Dot colours (legend under the chart): blue, the body was inside the scoring zone; gray,
-  outside; red, no frames at all (0 Hz).
+- Dot colours (legend under the chart): blue, scored; gray, not scored (paused, or outside
+  the zone); red, no frames at all (0 Hz). The rate uses every frame, also when paused.
 
 **Height z of the body:** on the same time axis, one point per frame, with the same marks
 as the maps (below). A hole is a gap of more than 0.5 s.
@@ -212,7 +216,7 @@ as the maps (below). A hole is a gap of more than 0.5 s.
   then show only that range. Double-click a chart, or press **Reset zoom** (above the
   chart, shown while zoomed), to see the whole window again.
 - **Scroll back in time:** shift+drag a chart left or right (up to 1 hour back). A zoom or
-  a scroll stops the auto-scroll; the times are then counted from the moment it stopped.
+  a scroll stops the auto-scroll; the times are then measured from the moment it stopped.
   **Resume auto-scroll** follows the newest data again and ends the zoom.
 
 **Three small maps** (top view x-y, side views y-z and x-z, 1:1 scale): where the body went
@@ -224,11 +228,12 @@ since the last clear, one point per frame.
 - Dashed red line: a gap of more than 0.5 s, from the last position before it to the first
   position after it (no estimated points).
 - Red cross: the last position before a gap; a bigger cross is a longer gap.
-- Gray points (filled or hollow): outside the scoring zone. The scoring zone is drawn with
-  blue dashed lines: the four-sided area on the top view, its extent and z limits on the
-  side views.
-- Black dot in a ring: the body now, drawn on top of all points. The ring is gray when the
-  body is outside the zone, and "Last position" then ends with "· outside the zone".
+- Gray points (filled or hollow): not scored (paused, or outside the zone). The scoring zone,
+  when it is used, is drawn with blue dashed lines: the four-sided area on the top view, its
+  extent and z limits on the side views.
+- Black dot in a ring: the body now, drawn on top of all points. The ring is gray when its
+  last frame was not scored; "Last position" ends with "· outside the zone" when the body is
+  outside a zone that is used.
 - **Zoom:** scroll on a map to zoom around the mouse, drag to move it; **Reset view**
   (above the map, shown while zoomed) or a double-click goes back. This zoom is only in
   that browser.
@@ -237,31 +242,35 @@ since the last clear, one point per frame.
   1:1 scale. The ranges are saved on the tool computer in `recordings/map_ranges.json`
   and used on every computer, also after a restart.
 
-**Survey since the last clear** (right, top): rate, lost frames, frames received, gaps, late
-frames and last position. If a scoring zone is set, lost frames, frames, gaps and late frames
-count only inside it. A late frame is not lost, but it arrived more than 1.5 frame periods
-after the frame before; "max" is its longest delay.
-Buttons:
+**Session since the last clear** (right, top): rate, lost frames, frames scored, gaps, late
+frames and last position. Lost frames, frames, gaps and late frames are scored numbers. A late
+frame is not lost, but it arrived more than 1.5 frame periods after the frame before; "max" is
+its longest delay. Buttons:
 
-- **Save data** (key `s`): saves the frames since the last clear. Type a name first if you
-  want one (letters, digits, `.`, `_`, `-`); without a name the folder is `<date>_<time>`.
-- **Clear old data** (key `c`): starts a new survey. Frames that were not saved are
-  dropped, so press Save first if you want to keep them.
-- **Pause scoring** (key `p`): stops counting. Frames that arrive while paused are not
-  drawn on the maps, not counted and not saved; the rate line and the status still show
-  them. "Scoring paused" shows under the buttons, for every browser. **Resume scoring**
-  counts again, and the paused time is not counted as lost frames. Use it to carry the
-  body out of the area or to rest without spoiling the survey.
+- **Start** / **Pause** (key `p`): starts or pauses scoring, for every browser. The line next
+  to it shows the state: "Paused: not scoring", "Started: waiting for the box to enter the
+  zone" (only when the zone is used) or "Scoring". The page opens paused. The paused time is
+  never scored as lost frames.
+- **Save data** (key `s`): saves the frames since the last clear, scored or not, with the
+  zone of the session. Type a name first if you want one (letters, digits, `.`, `_`, `-`);
+  without a name the folder is `<date>_<time>`.
+- **Clear old data** (key `c`): starts a new session; Start / Pause stays as it is. Frames
+  that were not saved are dropped, so press Save first if you want to keep them.
 
-**Scoring zone** (right, below the survey): a four-sided area on the floor, and if set a z
-range. The survey numbers (here and in saved surveys) count only the frames inside it; a
-gap counts when the frame before or after it is inside. Drag the corners 1-4 on its map, or
-type the corners and z in the table, then press **Save zone**; **Whole space** removes the
-zone. The small red (+x) and green (+y) arrows mark the centre of the zone. The zone is
-saved on the tool computer in `recordings/score_zone.json`. The list of saved surveys
-shows the numbers of the whole space.
+**Scoring zone** (right, below the session): a four-sided area on the floor, and if set a z
+range. Drag the corners 1-4 on its map, or type the corners and z in the table, then press
+**Save zone**. The small red (+x) and green (+y) arrows mark the centre of the zone.
 
-**How to survey:** walk slowly with the rigid body through the whole area you need, at
+- **Score only inside the zone** (switch): on, only frames inside the zone are scored; a gap
+  is scored when the frame before or after it is inside. Off, the zone is kept but the whole
+  space is scored.
+- **One zone per session:** the zone and the switch can change only before the first Start
+  of the session. After that the editor is locked; to change the zone, save the session,
+  press Pause and Clear, then change it.
+- The zone is saved on the tool computer in `recordings/score_zone.json`, and each save keeps
+  the zone of its session.
+
+**How to check the coverage:** press Start, then walk slowly with the rigid body through the whole area you need, at
 every height you need (also low, near the floor, if objects are caught or land there).
 Areas with red hollow points, dashed red lines and crosses are covered badly: turn or move
 cameras toward them, or add markers to the body, then press Clear and walk the area again.
@@ -269,11 +278,12 @@ Lost frames are found from the Motive frame times, so they show what Motive did 
 A slow network shows as a lower rate line without lost frames, and as late frames: on a
 cable they should be near 0; on Wi-Fi they show how often and how long frames arrive late.
 
-**Saved surveys** tab: the list of saves (newest first, with the object, frames, lost
+**Saved sessions** tab: the list of saves (newest first, with the object, scored frames, lost
 percent and duration). Select one to see its charts, with the time from the start of the
 save. The charts and maps work as on the Live tab; on a zoomed time chart, shift+drag
-moves the zoomed range. Times when scoring was paused are gray bands on the time charts, with
-no rate dots. The buttons **Rename**, **Download CSV** and **Delete** (asks first) act on
+moves the zoomed range. A save is scored with its own zone (drawn on its maps), not the
+current one; "Scored in" names it. Old saves without a zone show "no zone saved: whole
+space". The buttons **Rename**, **Download CSV** and **Delete** (asks first) act on
 the selected save.
 
 ### 2.4. Saved files
@@ -283,11 +293,12 @@ Each save is a folder `recordings/saves/<name>/` (not in git):
 - `data.csv`: one row per frame: `stamp` (time Motive took the frame, Motive PC clock),
   `receive` (time this computer got it), `x, y, z` (m), `qx, qy, qz, qw` (orientation),
   `interpolated`: `0` for a frame from Motive, `1` for a lost frame estimated on a straight
-  line between the frames around a gap of at most 0.5 s (the quaternion is normalised).
+  line between the frames around a gap of at most 0.5 s (the quaternion is normalised),
+  `scoring`: `0` paused, `1` started, `2` first frame after a Start.
   Use only rows with `interpolated` = 0 when you need measured data;
-- `info.json`: save time, object (rigid body name), frames, lost frames, lost percent,
-  duration (s). These numbers, like all numbers on the page, count only frames from
-  Motive, never estimated rows.
+- `info.json`: save time, object (rigid body name), scored frames, lost frames, lost percent,
+  duration (s), and the zone of the session (`zone`, `zone_only`). The numbers, like all
+  numbers on the page, use only frames from Motive, never estimated rows.
 
 ### 2.5. Problems
 

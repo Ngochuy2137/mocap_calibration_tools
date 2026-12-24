@@ -13,7 +13,7 @@
   <span class="pill wait" id="pill" role="status"><span class="dot"></span><span id="pill-text">Connecting</span></span>
   <nav>
     <a href="#/live" id="tab-live">Live</a>
-    <a href="#/saved" id="tab-saved">Saved surveys</a>
+    <a href="#/saved" id="tab-saved">Saved sessions</a>
   </nav>
   <span class="spacer"></span>
   <span class="view-only-label">View only</span>
@@ -37,8 +37,8 @@
         <div class="legend-line rate-legend">
           <span class="legend-title">Legend</span>
           <ul class="legend row-legend">
-            <li><span class="sym dot" style="--c: var(--accent)"></span>body inside the scoring zone</li>
-            <li><span class="sym dot" style="--c: var(--outside)"></span>body outside the scoring zone</li>
+            <li><span class="sym dot" style="--c: var(--accent)"></span>scored</li>
+            <li><span class="sym dot" style="--c: var(--outside)"></span>not scored (paused, or outside the zone)</li>
             <li><span class="sym dot" style="--c: var(--bad)"></span>no frames (0 Hz)</li>
           </ul>
         </div>
@@ -63,7 +63,7 @@
           <li><span class="sym dot" style="--c: var(--good)"></span>frame received</li>
           <li><span class="sym hollow" style="--c: var(--bad)"></span>lost frame, estimated on a straight line</li>
           <li><span class="sym gapline"></span>gap over 0.5 s (not estimated)</li>
-          <li><span class="sym dot" style="--c: var(--outside)"></span>outside the scoring zone</li>
+          <li><span class="sym dot" style="--c: var(--outside)"></span>not scored (paused, or outside the zone)</li>
           <li><span class="sym cross">✕</span>last point before a gap</li>
           <li><span class="sym ring"></span>body now</li>
           <li><span class="sym dot" style="--c: var(--pick)"></span>time under the mouse</li>
@@ -73,40 +73,43 @@
       </div>
     </div>
 
-    <!-- right: the survey (numbers, then Save / Clear), then the zone the numbers count in -->
+    <!-- right: the session (numbers, then Start / Save / Clear), then the zone it is scored in -->
     <div class="column">
-      <div class="card" id="survey-card">
-        <!-- the object comes first: it decides what the survey measures -->
+      <div class="card" id="session-card">
+        <!-- the object comes first: it decides what the session measures -->
         <div class="row nowrap body-ctl control">
           <label for="body-name">Object</label>
           <input type="text" id="body-name" class="grow" maxlength="64" spellcheck="false" placeholder="rigid body name, e.g. box"
                  title="The rigid body name as in Motive (case too), for example box or robot_trunk">
-          <button class="btn" id="btn-body" title="Read this rigid body instead (clears the live survey)">Change object</button>
+          <button class="btn" id="btn-body" title="Read this rigid body instead (clears the live session and pauses)">Change object</button>
         </div>
-        <h2>Survey since the last clear <span class="sub" id="s-where">· whole space</span> <span class="sub paused-tag" id="s-paused" hidden>· paused</span></h2>
+        <h2>Session since the last clear <span class="sub" id="s-where">· whole space</span></h2>
         <div class="stats">
           <div class="stat"><div class="label">Rate</div><div class="value" id="s-rate">–</div></div>
           <div class="stat"><div class="label">Lost frames</div><div class="value" id="s-lost">–</div></div>
-          <div class="stat"><div class="label">Frames received</div><div class="value" id="s-frames">–</div></div>
+          <div class="stat"><div class="label">Frames scored</div><div class="value" id="s-frames">–</div></div>
           <div class="stat"><div class="label">Gaps</div><div class="value" id="s-gaps">–</div></div>
           <div class="stat wide"><div class="label" title="Not lost, but received more than 1.5 periods after the frame before (network delay)">Late frames</div><div class="value" id="s-late">–</div></div>
           <div class="stat wide"><div class="label">Last position (m)</div><div class="value" id="s-pos">–</div></div>
         </div>
         <div class="actions" style="margin-top: 14px">
-          <!-- the name belongs to Save; Clear and Pause change what the survey and the maps show -->
+          <!-- Start / Pause first: it decides which frames are scored; then Save (with its name) and Clear -->
+          <div class="row nowrap start-row">
+            <button class="btn control primary" id="btn-start" title="Start or pause scoring (for every browser)">Start <kbd>p</kbd></button>
+            <span class="scoring-state paused" id="s-scoring" role="status">Paused: not scoring</span>
+          </div>
           <div class="row nowrap control">
             <input type="text" id="save-name" class="grow" placeholder="Name (optional), e.g. throw_01" aria-label="Save name">
             <button class="btn primary" id="btn-save">Save data <kbd>s</kbd></button>
           </div>
           <div class="row nowrap">
             <button class="btn control grow" id="btn-clear">Clear old data <kbd>c</kbd></button>
-            <button class="btn control grow" id="btn-pause" title="Stop or restart counting frames in the survey (for every browser)">Pause scoring <kbd>p</kbd></button>
           </div>
         </div>
-        <p class="note view-only-note">View only. Save and Clear work only on the computer that runs the tool.</p>
-        <p class="note control">Save keeps the frames since the last clear. Clear starts a new survey; frames not saved are dropped.
-          Pause scoring stops counting: frames that arrive are not drawn on the maps, counted or saved (the rate line still shows them).</p>
-        <p class="note paused-note" id="pause-note" hidden>Scoring paused: frames are not counted or saved. Press Resume scoring to count again; the paused time is not counted as lost frames.</p>
+        <p class="note view-only-note">View only. Start, Save and Clear work only on the computer that runs the tool.</p>
+        <p class="note control">A frame is scored only after Start, and only inside the zone when "Score only inside the zone"
+          is on. Frames that are not scored are drawn gray. The paused time is never scored as lost frames.
+          Save keeps the frames since the last clear. Clear starts a new session (Start / Pause stays as it is); frames not saved are dropped.</p>
       </div>
       <div class="card">
         <h2>Scoring zone <span class="sub">· top view x-y (m)</span></h2>
@@ -116,15 +119,17 @@
           <tbody id="z-rows"></tbody>
           <tbody><tr><th>z from / to</th><td><input type="number" step="0.1" id="z-z0"></td><td><input type="number" step="0.1" id="z-z1"></td></tr></tbody>
         </table>
+        <label class="switch control"><input type="checkbox" id="z-only" checked> Score only inside the zone</label>
         <div class="row control" style="margin-top: 10px; align-items: center">
           <button class="btn small primary" id="z-save">Save zone</button>
-          <button class="btn small" id="z-clear">Whole space</button>
           <span class="zstate" id="z-state"></span>
         </div>
-        <p class="note">Lost frames, frames and gaps count only the frames inside the zone: the
-          four-sided area on the floor (drag its corners 1-4 on the map, or type them; the red x and green y
-          arrows mark its centre) and, if set, between z from and to. A gap counts when the frame before or after
-          it is inside. Saved on the computer that runs the tool; used for the live and saved surveys.</p>
+        <p class="note paused-note" id="z-lock-note" hidden></p>
+        <p class="note">The zone is a four-sided area on the floor (drag its corners 1-4 on the map, or type
+          them; the red x and green y arrows mark its centre) and, if set, z from and to. With the switch on, only
+          frames inside it are scored; a gap is scored when the frame before or after it is inside. With the switch
+          off, the zone is kept but the whole space is scored. A session uses one zone: zone and switch change only
+          before its first Start. A save keeps its zone.</p>
       </div>
     </div>
   </section>
@@ -133,13 +138,13 @@
   <section class="page" id="saved">
     <div class="column">
       <div class="card">
-        <h2>Saved surveys</h2>
+        <h2>Saved sessions</h2>
         <ul class="save-list" id="save-list"></ul>
       </div>
     </div>
     <div class="column" id="detail">
       <div class="card">
-        <h2 id="d-title">Select a survey</h2>
+        <h2 id="d-title">Select a session</h2>
         <div class="stats" id="d-stats"></div>
         <div class="row" style="margin-top: 14px">
           <button class="btn control" id="btn-rename" disabled>Rename</button>
@@ -153,10 +158,9 @@
         <div class="legend-line rate-legend">
           <span class="legend-title">Legend</span>
           <ul class="legend row-legend">
-            <li><span class="sym dot" style="--c: var(--accent)"></span>body inside the scoring zone</li>
-            <li><span class="sym dot" style="--c: var(--outside)"></span>body outside the scoring zone</li>
+            <li><span class="sym dot" style="--c: var(--accent)"></span>scored</li>
+            <li><span class="sym dot" style="--c: var(--outside)"></span>not scored (paused, or outside the zone)</li>
             <li><span class="sym dot" style="--c: var(--bad)"></span>no frames (0 Hz)</li>
-            <li id="d-paused-legend" hidden><span class="sym band"></span>scoring paused</li>
           </ul>
         </div>
         <p class="note">Drag across a time chart to zoom both charts into that time; shift+drag moves

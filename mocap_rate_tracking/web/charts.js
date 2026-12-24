@@ -6,10 +6,8 @@
 const COLORS = {ink: "#191919", ink2: "#5c5c5c", grid: "#e9ebee", axis: "#b9bdc3",
                 good: "#0aac23", low: "#fbb315", bad: "#dc3c3d", blue: "#1f6fd1",
                 pick: "#8e3fd6"};
-// point colours by index: 0 good, 1 low, 2 bad, 3 outside the scoring zone (gray)
+// point colours by index: 0 good, 1 low, 2 bad, 3 not scored (gray)
 const POINT_COLORS = [COLORS.good, COLORS.low, COLORS.bad, "#b4b8be"];
-// x ranges drawn as light gray bands behind the data (for example: scoring paused)
-const BAND_COLOR = "rgba(120, 126, 134, 0.18)";
 
 function niceStep(span, target) {
   const raw = span / Math.max(1, target);
@@ -136,7 +134,7 @@ class Chart {
 
   // data: {lines: [{pts: [[x, y]], color, width}], dots: [[x, y, color]], points: [[x, y, colourIndex]],
   //        points: a 4th value 1 draws the point hollow (estimated, for a lost frame),
-//        crosses: [[x, y, size]], gapLines: [[[x, y], [x, y]]] (dashed red, above the points), bands: [[x0, x1]] (gray, behind), ring: [x, y], ringColor, pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
+//        crosses: [[x, y, size]], gapLines: [[[x, y], [x, y]]] (dashed red, above the points), ring: [x, y], ringColor, pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
   set(data) { this.data = data; }
 
   ranges(w, h) {
@@ -242,8 +240,6 @@ class Chart {
     g.save();
     g.beginPath(); g.rect(p.l, p.t - 2, w + 2, h + 4); g.clip();
     const d = this.data;
-    g.fillStyle = BAND_COLOR;
-    for (const [a, b] of d.bands || []) g.fillRect(X(a), p.t, X(b) - X(a), h);
     if (d.hline) {
       g.setLineDash([5, 4]); g.strokeStyle = COLORS.ink2; g.lineWidth = 1;
       g.beginPath(); g.moveTo(p.l, Y(d.hline.y)); g.lineTo(p.l + w, Y(d.hline.y)); g.stroke();

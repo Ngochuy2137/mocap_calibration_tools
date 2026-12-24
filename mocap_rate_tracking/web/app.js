@@ -1,4 +1,4 @@
-// mocap_rate_tracking web page: live view (server-sent events) and saved surveys.
+// mocap_rate_tracking web page: live view (server-sent events) and saved sessions.
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -41,7 +41,7 @@ const L = {epoch: 0, cursor: [0, 0, 0], log: [], gaps: [], rate: [], stats: null
            // is the right edge of the window in those times. zoomed: the window is span seconds
            // wide (a range marked with the mouse) instead of the 30 s history.
            follow: true, pausedAt: 0, panEnd: 0, dragFrom: 0, ref: 0, zoomed: false, span: 0,
-           // body: the rigid body read now; savedFrames: frames of this survey at the last Save
+           // body: the rigid body read now; savedFrames: scored frames of this session at the last Save
            // from this page (to warn before a switch drops frames that were not saved)
            body: "", savedFrames: 0};
 
@@ -113,23 +113,27 @@ function inZone(zone, x, y, z) {
   return inside;
 }
 const MAX_FILL = 0.5;   // s: as in core.py, shorter gaps are filled with estimated points
-// Colour index of a row [t, x, y, z, colour, interpolated]: gray (3) outside the scoring zone.
-const colourOf = (q) => (inZone(ZONE, q[1], q[2], q[3]) ? q[4] : 3);
+// Colour index of a row [t, x, y, z, colour, interpolated, scored]: gray (3) when the server did
+// not score it (paused, or outside the zone while "Score only inside the zone" is on).
+const colourOf = (q) => (q[6] === 0 ? 3 : q[4]);
 
-// "Pause scoring": the server stops adding frames to the survey (stats.paused, the same for
-// every browser): no map points, not counted, not saved. The rate line and the status still
-// use the frames. Only the computer that runs the tool may press it (as Save and Clear).
-$("btn-pause").onclick = async () => {
-  const p = !(L.stats && L.stats.paused);
-  try { const r = await api("/api/pause", {paused: p}); L.stats = Object.assign({}, L.stats, {paused: r.paused}); showPause(); }
+// Start / Pause (stats.started, the same for every browser): a frame is scored only while
+// started and inside the zone (or anywhere when the zone is not used). The page opens paused.
+// Only the computer that runs the tool may press it (as Save and Clear).
+$("btn-start").onclick = async () => {
+  const on = !(L.stats && L.stats.started);
+  try { const r = await api("/api/start", {started: on}); L.stats = Object.assign({}, L.stats, {started: r.started}); showStart(); }
   catch (e) { toast("Not changed: " + e.message); }
 };
-function showPause() {
-  const p = !!(L.stats && L.stats.paused);
-  $("btn-pause").innerHTML = (p ? "Resume scoring" : "Pause scoring") + " <kbd>p</kbd>";
-  $("btn-pause").classList.toggle("primary", p);
-  $("pause-note").hidden = !p;
-  $("s-paused").hidden = !p;
+const SCORING_TEXT = {paused: "Paused: not scoring", waiting: "Started: waiting for the box to enter the zone", scoring: "Scoring"};
+function showStart() {
+  const s = L.stats || {}, on = !!s.started;
+  const state = s.scoring || (on ? "scoring" : "paused");
+  $("btn-start").innerHTML = (on ? "Pause" : "Start") + " <kbd>p</kbd>";
+  $("btn-start").classList.toggle("primary", !on);
+  const st = $("s-scoring");
+  st.textContent = SCORING_TEXT[state] || state;
+  st.className = "scoring-state " + state;
 }
 
 function addToMaps(st, log, gaps) {
@@ -140,7 +144,7 @@ function addToMaps(st, log, gaps) {
       if (y < b[2]) b[2] = y; if (y > b[3]) b[3] = y;
     };
     for (const q of log) { m.pts.push([q[i], q[j], colourOf(q), q[5] || 0]); grow(q[i], q[j]); }
-    for (const q of gaps) {   // [t, x, y, z, lost, x2, y2, z2]
+    for (const q of gaps) {   // [t, x, y, z, lost, x2, y2, z2, scored]
       m.cr.push([q[i], q[j], q[4]]); grow(q[i], q[j]);
       // a gap longer than MAX_FILL (core.py) has no estimated points: a dashed red line across it
       if (q.length > 7 && (q[4] + 1) / L.fps > MAX_FILL + 1e-9) m.gl.push([[q[i], q[j]], [q[i + 4], q[j + 4]]]);
@@ -167,11 +171,11 @@ async function connect() {
   if (L.es) L.es.close();
   let s;
   try { s = await api("/api/snapshot"); } catch (e) { return setTimeout(connect, 2000); }
-  const newSurvey = s.epoch !== L.epoch;
+  const newSession = s.epoch !== L.epoch;
   Object.assign(L, {epoch: s.epoch, cursor: s.cursor, log: s.log, gaps: s.gaps, rate: s.rate, stats: s.stats,
                     fps: s.fps, history: s.history, keep: s.keep, msgNow: s.now, msgLocal: performance.now()});
-  if (newSurvey) resumeFollow();   // a new survey (after Clear) starts with the auto-scroll on
-  if (newSurvey) L.savedFrames = 0;
+  if (newSession) resumeFollow();   // a new session (after Clear) starts with the auto-scroll on
+  if (newSession) L.savedFrames = 0;
   L.body = s.body;
   if (document.activeElement !== $("body-name")) $("body-name").value = s.body;
   LM = newMapStore();
@@ -205,15 +209,15 @@ function updateStats() {
   let text = s.status === "NO DATA" ? `NO DATA for ${s.since_last.toFixed(1)} s` : s.status === "WAITING" ? "Waiting for frames" : s.status;
   if (s.status === "OK" || s.status === "LOW RATE") text += ` · ${s.hz.toFixed(0)} Hz`;
   setPill(kinds[s.status], text);
-  showZone(s.zone);
+  showZone(s.zone, s.zone_only, s.zone_locked);
   $("s-rate").innerHTML = `${s.hz.toFixed(1)} <small>Hz</small>`;
   $("s-lost").innerHTML = `${s.lost_percent.toFixed(1)}% <small>(${s.lost})</small>`;
   $("s-late").innerHTML = lateText(s);
-  showPause();
+  showStart();
   $("s-frames").textContent = s.frames;
   $("s-gaps").textContent = s.gaps;
   $("s-pos").textContent = s.last ? `x ${num(s.last[0], 2)}   y ${num(s.last[1], 2)}   z ${num(s.last[2], 2)}`
-    + (ZONE && !inZone(ZONE, ...s.last) ? "   · outside the zone" : "") : "–";
+    + (ZONE && ZONE_ONLY && !inZone(ZONE, ...s.last) ? "   · outside the zone" : "") : "–";
 }
 
 // Late frames (network): "0.1% (13), max 9.7 ms"; "–" when the server does not count them.
@@ -251,7 +255,7 @@ function drawLive() {
   live.z.set({points: zpts, readout: zr});
   live.rate.cursor = live.z.cursor = L.hover;
   live.rate.draw(); live.z.draw();
-  drawMaps(live, LM, L.log.length ? L.log[L.log.length - 1] : null, hoverFrame(L.hover, L.log, ref));
+  drawMaps(live, LM, L.log.length ? L.log[L.log.length - 1] : null, hoverFrame(L.hover, L.log, ref), ZONE_ONLY ? ZONE : null);
   drawZoneMap();
 }
 
@@ -263,12 +267,13 @@ function hoverFrame(t, log, ref) {
 }
 
 const AXIS_NAME = ["t", "x", "y", "z"];
-function drawMaps(charts, st, last, hover) {
+// zone: the scoring zone to draw (null: none, or not used for scoring)
+function drawMaps(charts, st, last, hover, zone) {
   for (const [k, i, j] of MAPS) {
     // the scoring zone: the quad on the top view; on a side view the quad's extent and the z limits
     let poly = null, rect = null;
-    if (ZONE) {
-      const q = ZONE.quad, z = ZONE.z || [null, null];
+    if (zone) {
+      const q = zone.quad, z = zone.z || [null, null];
       const ext = (n) => q ? [Math.min(...q.map((p) => p[n])), Math.max(...q.map((p) => p[n]))] : [null, null];
       if (k === "xy") poly = q || null; else rect = [...ext(i - 1), ...z];
     }
@@ -286,7 +291,7 @@ function drawMaps(charts, st, last, hover) {
       readout = `t ${num(hover.t, 2)} s   ` + (r ? `${AXIS_NAME[i]} ${num(r[i], 2)}  ${AXIS_NAME[j]} ${num(r[j], 2)} m` + (r[5] ? " (estimated)" : "") : "no frame");
     }
     charts[k].set({points: st[k].pts, crosses: st[k].cr, gapLines: st[k].gl, bounds: b, ring: last ? [last[i], last[j]] : null, poly, rect,
-                   ringColor: last && !inZone(ZONE, last[1], last[2], last[3]) ? POINT_COLORS[3] : null,
+                   ringColor: last && last[6] === 0 ? POINT_COLORS[3] : null,
                    pick, readout, showReadout: !!hover});
     charts[k].draw();
   }
@@ -309,7 +314,7 @@ function loop() {
 
 $("btn-clear").onclick = async () => {
   await api("/api/clear", {});
-  toast("Cleared. A new survey starts now.");
+  toast("Cleared. A new session starts now.");
 };
 $("btn-save").onclick = async () => {
   try {
@@ -319,20 +324,20 @@ $("btn-save").onclick = async () => {
     toast(`Saved ${r.frames} frames as "${r.name}".`);
   } catch (e) { toast("Not saved: " + e.message); }
 };
-// Change object: read another rigid body. The server clears the live survey, so ask first
-// when it has frames that were not saved from this page.
+// Change object: read another rigid body. The server clears the live session and pauses, so
+// ask first when it has scored frames that were not saved from this page.
 $("btn-body").onclick = async () => {
   const name = $("body-name").value.trim();
   if (!name) { toast("Type the rigid body name first."); return; }
   if (name === L.body) { toast(`Already reading "${name}".`); return; }
-  const frames = L.stats ? L.stats.all ? L.stats.all.frames : L.stats.frames : 0;
+  const frames = L.stats ? L.stats.frames : 0;
   const unsaved = frames - L.savedFrames;
-  if (unsaved > 0 && !confirm(`Switching to "${name}" clears the live survey: ${unsaved} frames are not saved.\n\n`
+  if (unsaved > 0 && !confirm(`Switching to "${name}" clears the live session: ${unsaved} scored frames are not saved.\n\n`
       + "Press Cancel, then Save data, to keep them. Press OK to switch now.")) return;
   try {
     const r = await api("/api/body", {body: name});
     L.body = r.body; $("body-name").value = r.body; $("body-name").blur();
-    toast(`Now reading "${r.body}". A new survey starts.`);
+    toast(`Now reading "${r.body}". A new session starts, paused.`);
   } catch (e) { toast("Not changed: " + e.message); }
 };
 $("body-name").addEventListener("keydown", (e) => {
@@ -344,7 +349,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" || e.ctrlKey || e.altKey || e.metaKey) return;
   if (!$("live").classList.contains("active")) return;
   if (document.body.classList.contains("view-only")) return;
-  if (e.key === "p") $("btn-pause").click();
+  if (e.key === "p") $("btn-start").click();
   if (e.key === "s") $("btn-save").click();
   if (e.key === "c") $("btn-clear").click();
 });
@@ -352,15 +357,18 @@ document.addEventListener("keydown", (e) => {
 api("/api/role").then((r) => document.body.classList.toggle("view-only", !r.can_change));
 
 // ---------------------------------------------------------------- scoring zone
-// A four-sided area on the floor (and an optional z range): the survey numbers count only the
-// frames inside it (README 3). Edit it on its map (drag the corners) or in the table; Save
-// sends it to the server, which keeps it for every computer.
+// A four-sided area on the floor (and an optional z range). With "Score only inside the zone"
+// on, only frames inside it are scored (README 3). Edit it on its map (drag the corners) or in
+// the table; Save sends it to the server, which keeps it for every computer. A session uses one
+// zone: zone and switch change only before its first Start (ZLOCK, from stats.zone_locked).
+const ZONE_LOCKED_TEXT = "A session uses one zone: save the session, press Pause and Clear, then change the zone.";
+let ZONE_ONLY = true, ZLOCK = false;
 let ZONE = null, zoneShown = "?", ZQ = null, ZZ = [null, null], zUnsaved = false, zDirty = true, zDrag = -1;
 const zmap = new Chart($("z-map"), {equal: true, cachePoints: true, xLabel: "x (m)", yLabel: "y (m)"});
 const r2 = (v) => Math.round(v * 100) / 100;
-const zoneText = (z) => !z ? "whole space" : [z.quad ? "corners " + z.quad.map((p) => `(${p[0]}, ${p[1]})`).join(" ") : "",
+const zoneText = (z) => !z ? "whole space" : [z.quad ? "corners " + z.quad.map((p) => `(${r2(p[0])}, ${r2(p[1])})`).join(" ") : "",
   z.z ? `z ${z.z[0] ?? "…"} to ${z.z[1] ?? "…"}` : ""].filter(Boolean).join(", ");
-function defaultQuad() {   // a first zone to drag: the area surveyed so far, or 2 m x 2 m
+function defaultQuad() {   // a first zone to drag: the area covered so far, or 2 m x 2 m
   const b = LM.xy.b;
   const [x0, x1, y0, y1] = isFinite(b[0]) && b[1] - b[0] > 0.2 && b[3] - b[2] > 0.2 ? b.map(r2) : [-1, 1, -1, 1];
   return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -377,16 +385,20 @@ function fillZoneInputs() {
 }
 function setZoneState() {
   const st = $("z-state");
-  st.className = "zstate" + (zUnsaved ? " unsaved" : "");
-  st.textContent = zUnsaved ? "Not saved yet" : ZONE ? "Saved" : "No zone: the numbers use the whole space";
+  st.className = "zstate" + (zUnsaved && !ZLOCK ? " unsaved" : "");
+  st.textContent = ZLOCK ? "Locked for this session" : zUnsaved ? "Not saved yet"
+    : !ZONE ? "No zone: the whole space is scored" : ZONE_ONLY ? "Saved" : "Saved, not used: the whole space is scored";
+  $("z-lock-note").hidden = !ZLOCK; $("z-lock-note").textContent = ZONE_LOCKED_TEXT;
+  $("z-only").checked = ZONE_ONLY;
+  for (const el of document.querySelectorAll("table.zone input, #z-save, #z-only")) el.disabled = ZLOCK;
 }
-function showZone(z) {   // the zone saved on the server (from the stats); the editor follows it unless edited
-  const key = JSON.stringify(z || null);
+// The zone of the live session (from the stats); the editor follows it unless edited.
+function showZone(z, only = true, locked = false) {
+  const key = JSON.stringify([z || null, !!only, !!locked]);
   if (key === zoneShown) return;
-  zoneShown = key; ZONE = z || null; D.dirty = true;
-  LM = newMapStore(); addToMaps(LM, L.log, L.gaps);   // colour the points again (gray outside)
-  if (D.data) { D.maps = newMapStore(); addToMaps(D.maps, D.data.log, D.data.gaps); }
-  $("s-where").textContent = "· " + (ZONE ? "in the scoring zone" : "whole space");
+  zoneShown = key; ZONE = z || null; ZONE_ONLY = !!only; ZLOCK = !!locked; D.dirty = true;
+  if (ZLOCK) zUnsaved = false;   // edits made before the Start are dropped
+  $("s-where").textContent = "· " + (ZONE && ZONE_ONLY ? "in the scoring zone" : "whole space");
   if (!zUnsaved) {
     ZQ = ZONE && ZONE.quad ? ZONE.quad.map((p) => p.slice()) : null;
     ZZ = ZONE && ZONE.z ? ZONE.z.slice() : [null, null];
@@ -402,33 +414,33 @@ document.querySelector("table.zone").addEventListener("input", () => {
   zoneEdited();
 });
 document.querySelector("table.zone").addEventListener("keydown", (e) => { if (e.key === "Enter") $("z-save").click(); });
-async function saveZone(zone) {
+async function saveZone(zone, only) {
   try {
-    const r = await api("/api/zone", {zone});
-    zUnsaved = false; zoneShown = "?"; showZone(r.zone);
-    toast(r.zone ? "Scoring zone saved." : "Scoring zone: whole space.");
-    if (D.name) select(D.name);
-  } catch (e) { toast("Not saved: " + e.message); }
+    const r = await api("/api/zone", {zone, zone_only: only});
+    zUnsaved = false; zoneShown = "?"; showZone(r.zone, r.zone_only, r.locked);
+    toast(!r.zone ? "No scoring zone: the whole space is scored." : r.zone_only ? "Scoring zone saved." : "Zone saved, not used: the whole space is scored.");
+  } catch (e) { toast("Not saved: " + e.message); zoneShown = "?"; setZoneState(); }
 }
 $("z-save").onclick = () => {
   if (!ZQ) ZQ = defaultQuad();
-  saveZone({quad: ZQ, z: ZZ.some((v) => v !== null) ? ZZ : null});
+  saveZone({quad: ZQ, z: ZZ.some((v) => v !== null) ? ZZ : null}, $("z-only").checked);
 };
-$("z-clear").onclick = () => saveZone(null);
+// The switch keeps the zone and only says whether it is used.
+$("z-only").onchange = () => saveZone(ZONE, $("z-only").checked);
 // drag a corner (the map's ranges stay fixed while dragging)
 const zc = $("z-map");
 const zPx = (q) => [zmap.pad.l + (q[0] - zmap.x0) * zmap.sx, zmap.pad.t + zmap.ph - (q[1] - zmap.y0) * zmap.sy];
 const zMouse = (e) => { const r = zc.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const zHit = (m) => (ZQ || []).findIndex((q) => { const p = zPx(q); return Math.hypot(p[0] - m[0], p[1] - m[1]) < 12; });
 zc.addEventListener("mousedown", (e) => {
-  if (document.body.classList.contains("view-only") || e.button !== 0) return;
+  if (document.body.classList.contains("view-only") || ZLOCK || e.button !== 0) return;
   if (!ZQ) { ZQ = defaultQuad(); fillZoneInputs(); zoneEdited(); }
   zDrag = zHit(zMouse(e));
   if (zDrag >= 0) { zmap.o.frozen = zmap.r.slice(); e.preventDefault(); }
 });
 window.addEventListener("mousemove", (e) => {
   if (zDrag < 0) {
-    if (e.target === zc) zc.style.cursor = !document.body.classList.contains("view-only") && zHit(zMouse(e)) >= 0 ? "grab" : "";
+    if (e.target === zc) zc.style.cursor = !document.body.classList.contains("view-only") && !ZLOCK && zHit(zMouse(e)) >= 0 ? "grab" : "";
     return;
   }
   const m = zMouse(e);
@@ -447,7 +459,7 @@ function drawZoneMap() {
   const center = q ? [q.reduce((a, p) => a + p[0], 0) / 4, q.reduce((a, p) => a + p[1], 0) / 4] : null;
   const last = L.log.length ? L.log[L.log.length - 1] : null;
   zmap.set({points: LM.xy.pts, bounds: b, poly: q, handles: q, center, ring: last ? [last[1], last[2]] : null,
-            ringColor: last && !inZone(ZONE, last[1], last[2], last[3]) ? POINT_COLORS[3] : null});
+            ringColor: last && last[6] === 0 ? POINT_COLORS[3] : null});
   zmap.draw();
 }
 
@@ -499,14 +511,14 @@ document.addEventListener("mousedown", (e) => {
   if (!$("axes-pop").hidden && !e.target.closest("#axes-pop, button.axes")) $("axes-pop").hidden = true;
 });
 
-// ---------------------------------------------------------------- saved surveys
+// ---------------------------------------------------------------- saved sessions
 // win: the time range [a, b] (s from the start) the time charts are zoomed to; null = all.
 const D = {name: null, data: null, hover: null, maps: newMapStore(), dirty: true, win: null, panFrom: null};
 function hoverDetail(t) { D.hover = t; D.dirty = true; }
 const zoomDetail = (a, b) => { D.win = [a, Math.max(b, a + 0.05)]; D.dirty = true; showZoom(); };
 const resetZoomDetail = () => { D.win = null; D.dirty = true; showZoom(); };
 const detailEnd = () => { const d = D.data; return d && d.log.length ? Math.max(d.log[d.log.length - 1][0] - d.t0, 0.5) : 1; };
-// Shift+drag on a zoomed time chart: move the zoomed range in time, inside the survey.
+// Shift+drag on a zoomed time chart: move the zoomed range in time, inside the session.
 function panDetail(phase, dx) {
   if (!D.win) return;
   if (phase !== "move") { D.panFrom = null; return; }
@@ -528,7 +540,7 @@ async function loadSaves() {
   const list = await api("/api/saves");
   const ul = $("save-list");
   ul.innerHTML = "";
-  if (!list.length) ul.innerHTML = '<li class="empty">No saved survey yet.</li>';
+  if (!list.length) ul.innerHTML = '<li class="empty">No saved session yet.</li>';
   for (const s of list) {
     const li = document.createElement("li");
     li.dataset.name = s.name;
@@ -552,15 +564,13 @@ async function select(name) {
   for (const li of $("save-list").children) li.classList.toggle("active", li.dataset.name === name);
   $("btn-rename").disabled = $("btn-delete").disabled = !name;
   $("btn-download").style.display = name ? "" : "none";
-  $("d-title").textContent = name || "Select a survey";
+  $("d-title").textContent = name || "Select a session";
   $("d-stats").innerHTML = "";
   if (!name) return;
   $("btn-download").href = `/api/saves/${encodeURIComponent(name)}/data.csv`;
   const d = await api(`/api/saves/${encodeURIComponent(name)}`);
   if (D.name !== name) return;
   D.data = d;
-  D.pauses = pauseSpans(d);
-  $("d-paused-legend").hidden = !D.pauses.length;
   D.maps = newMapStore();
   addToMaps(D.maps, d.log, d.gaps);
   const s = d.stats, i = d.info;
@@ -569,28 +579,19 @@ async function select(name) {
     sub.className = "sub"; sub.textContent = ` · object ${i.body}`;
     $("d-title").appendChild(sub);
   }
-  showZone(s.zone);
+  // A save is scored with its own zone (d.zone, d.zone_only); old saves have none (whole space).
+  const used = d.zone_saved && d.zone_only && d.zone;
+  const where = !d.zone_saved ? "no zone saved: whole space" : !d.zone ? "whole space"
+    : d.zone_only ? zoneText(d.zone) : `whole space <small>(zone kept, not used: ${zoneText(d.zone)})</small>`;
   $("d-stats").innerHTML = `
     <div class="stat"><div class="label">Duration</div><div class="value">${(i.duration_s ?? 0).toFixed(1)} <small>s</small></div></div>
     <div class="stat"><div class="label">Lost frames</div><div class="value">${s.lost_percent.toFixed(1)}% <small>(${s.lost})</small></div></div>
-    <div class="stat"><div class="label">Frames received</div><div class="value">${s.frames}</div></div>
+    <div class="stat"><div class="label">Frames scored</div><div class="value">${s.frames}</div></div>
     <div class="stat"><div class="label">Gaps</div><div class="value">${s.gaps}</div></div>
     <div class="stat wide"><div class="label" title="Not lost, but received more than 1.5 periods after the frame before (network delay)">Late frames</div><div class="value">${lateText(s)}</div></div>
-    <div class="stat wide"><div class="label">Counted in</div><div class="value" style="font-size:1rem">${zoneText(s.zone)}${s.zone ? ` <small>(whole space: ${s.all.lost_percent.toFixed(1)}% lost${s.all.late !== undefined ? `, ${s.all.late_percent.toFixed(1)}% late` : ""}, ${s.all.frames} frames)</small>` : ""}</div></div>`;
+    <div class="stat wide"><div class="label">Scored in</div><div class="value" style="font-size:1rem">${where}${used ? ` <small>(all started frames: ${s.all.lost_percent.toFixed(1)}% lost${s.all.late !== undefined ? `, ${s.all.late_percent.toFixed(1)}% late` : ""}, ${s.all.frames} frames)</small>` : ""}</div></div>`;
   detail.rate.o.yRange = [0, d.fps * 1.25];
   D.dirty = true;
-}
-
-// Times (s from the start) when scoring was paused in a save: info.breaks holds the stamp of
-// the first frame after each resume; the pause is the time from the frame before it.
-function pauseSpans(d) {
-  const out = [];
-  for (const b of (d.info && d.info.breaks) || []) {
-    let k = d.log.findIndex((q) => q[0] >= b - 0.5 / d.fps);   // log times are rounded (0.1 ms)
-    while (k > 0 && d.log[k - 1][5]) k--;   // skip estimated rows (lost frames)
-    if (k > 0) out.push([d.log[k - 1][0] - d.t0, b - d.t0]);
-  }
-  return out;
 }
 
 function drawDetail() {
@@ -602,16 +603,14 @@ function drawDetail() {
   }
   const t0 = d.t0;
   detail.rate.o.xRange = detail.z.o.xRange = D.win || [0, detailEnd()];
-  const bands = D.pauses || [];
-  const paused = (t) => bands.some(([a, b]) => t > a && t < b);
-  const rate = d.rate.map((p) => [p[0] - t0, p[1]]).filter((p) => !paused(p[0]));   // no rate while scoring was paused
+  const rate = d.rate.map((p) => [p[0] - t0, p[1]]);
   const zpts = d.log.map((p) => [p[0] - t0, p[3], colourOf(p), p[5] || 0]);
   const [rr, zr] = timeReadouts(D.hover, rate, zpts);
-  detail.rate.set({bands, dots: rateDots(rate, zpts), hline: {y: d.fps, label: `expected ${d.fps} Hz`}, readout: rr});
-  detail.z.set({bands, points: zpts, readout: zr});
+  detail.rate.set({dots: rateDots(rate, zpts), hline: {y: d.fps, label: `expected ${d.fps} Hz`}, readout: rr});
+  detail.z.set({points: zpts, readout: zr});
   detail.rate.cursor = detail.z.cursor = D.hover;
   detail.rate.draw(); detail.z.draw();
-  drawMaps(detail, D.maps, null, hoverFrame(D.hover, d.log, t0));
+  drawMaps(detail, D.maps, null, hoverFrame(D.hover, d.log, t0), d.zone_saved && d.zone_only ? d.zone : null);
 }
 
 $("btn-rename").onclick = async () => {
