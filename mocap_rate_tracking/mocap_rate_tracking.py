@@ -46,7 +46,8 @@ INK, INK2, GRID = "#191919", "#666666", "#e5e5e5"
 BLUE = "#257de0"
 BUTTON_EDGE = "#767676"
 GOOD, BAD = "#0aac23", "#dc3c3d"   # point colours: on time, or first frame after a gap
-RATE_WINDOW = 0.5       # s: the rate line is the number of frames received in this window
+RATE_WINDOW = 0.5       # s: the rate line is the number of frames received in this window,
+                        # drawn at the middle of the window (so a drop shows where frames were lost)
 HISTORY = 30.0          # s shown in the rate chart
 
 
@@ -130,7 +131,7 @@ class Survey:
         while self.recv and self.recv[0] <= now - RATE_WINDOW:
             self.recv.popleft()
         hz = len(self.recv) / RATE_WINDOW
-        self.rate_t.append(now)
+        self.rate_t.append(now - RATE_WINDOW / 2)
         self.rate_hz.append(hz)
         while self.rate_t and self.rate_t[0] < now - HISTORY:
             self.rate_t.popleft()

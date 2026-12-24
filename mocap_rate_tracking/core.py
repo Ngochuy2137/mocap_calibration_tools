@@ -20,7 +20,8 @@ import threading
 import time
 
 GOOD, BAD = 0, 2           # colour of a point: green, or red if frames were lost just before it
-RATE_WINDOW = 0.5          # s: the rate is the number of frames received in this window
+RATE_WINDOW = 0.5          # s: the rate is the number of frames received in this window,
+                           # drawn at the middle of the window (so a drop shows where frames were lost)
 HISTORY = 30.0             # s of rate history kept for the live chart
 
 
@@ -102,11 +103,13 @@ class Survey:
             prev = row
 
     def sample_rate(self, now):
-        """Add one point to the rate line: frames received in the last RATE_WINDOW s."""
+        """Add one point to the rate line: frames received in the last RATE_WINDOW s, at the middle
+        of that window (now - RATE_WINDOW / 2), so the line has no delay against the maps. Returns
+        the rate of the last RATE_WINDOW s, for the status."""
         while self._recv and self._recv[0] <= now - RATE_WINDOW:
             self._recv.popleft()
         hz = len(self._recv) / RATE_WINDOW
-        self.rate.append([now, hz])
+        self.rate.append([now - RATE_WINDOW / 2, hz])
         while self.rate and self.rate[0][0] < now - self.history:
             self.rate.popleft()
         return hz
@@ -138,13 +141,21 @@ def replay(rows, fps, step=0.1, zone=None):
     s = Survey(fps, history=float("inf"), zone=zone)
     if not rows:
         return s
+    # Only full windows: the first point is RATE_WINDOW / 2 after the first frame, the last one
+    # RATE_WINDOW / 2 before the last frame (no false drop at the start and the end).
     t, end, i = rows[0][0], rows[-1][0], 0
-    while t <= end + step:
+    while i < len(rows) and rows[i][0] < t + RATE_WINDOW:   # frames of the first window
+        s.add((rows[i][0], rows[i][0], *rows[i][2:]))
+        i += 1
+    t += RATE_WINDOW
+    while t <= end + 1e-9:
         while i < len(rows) and rows[i][0] <= t:
             s.add((rows[i][0], rows[i][0], *rows[i][2:]))
             i += 1
         s.sample_rate(t)
         t += step
+    for row in rows[i:]:   # frames after the last rate point
+        s.add((row[0], row[0], *row[2:]))
     return s
 
 

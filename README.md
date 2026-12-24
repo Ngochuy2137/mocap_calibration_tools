@@ -152,9 +152,12 @@ it only from the mocap network, for example
 
 - **Status (top bar):** `OK`, `LOW RATE` (under 95% of the frame rate) or `NO DATA` (no
   frame for more than 0.2 s).
-- **Frames received per second:** a 30 s window, one dot per sample (10 per second). The
-  dots should stay on the dashed line (the Motive frame rate). A drop means Motive lost
-  the body; red dots mean no frames at all (0 Hz).
+- **Frames received per second:** a 30 s window, one dot per sample (10 per second). Each
+  dot counts the frames received in the 0.5 s around it, so a drop sits where the frames
+  were lost (at the red lines of the maps), and the line ends 0.25 s before now. The dots
+  should stay on the dashed line (the Motive frame rate). A drop means Motive lost the
+  body; red dots mean no frames at all (0 Hz). The status and the Rate number use the last
+  0.5 s, so they show the newest state.
 - **Height z of the body:** on the same time axis, one point per frame. A green point
   came on time; a red point is the first frame after lost frames. A hole is a time with
   no frames.
@@ -289,8 +292,10 @@ Close the window, or press Ctrl+C in the terminal, to stop.
 
 ### 4.2. Read the window
 
-- **Top left, rate line:** frames received per second over the last 30 s. It should stay
-  on the dashed line (the Motive frame rate). A drop means Motive lost the body there.
+- **Top left, rate line:** frames received per second over the last 30 s. Each point
+  counts the frames in the 0.5 s around it, so a drop sits where the frames were lost, and
+  the line ends 0.25 s before now. It should stay on the dashed line (the Motive frame
+  rate). A drop means Motive lost the body there.
 - **Top left, under the rate line: height z** of the body (m) on the same time axis, with
   the same colours as the maps. A hole in it is a time with no frames. Read the two charts
   together to see at which height the rate drops. The two charts have the same size.
