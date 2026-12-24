@@ -155,9 +155,15 @@ scoring zone.
   gap of more than 0.5 s.
 - **Mouse on a time chart:** a vertical line marks that time on both charts, and the
   lower left corner shows the rate and the height at that time.
-- **Drag a time chart left or right** to look at older data (up to 1 hour back). This
+- **Zoom on a time chart** (as in W&B line charts): drag across a time chart to mark a time
+  range; both time charts then show only that range (they share the time axis). A zoom stops
+  the auto-scroll. Double-click a time chart or press **Reset zoom** (above each time chart,
+  shown while zoomed) to see the whole window again. The mouse read-out and the purple point
+  on the maps still work when zoomed.
+- **Shift+drag a time chart left or right** to look at older data (up to 1 hour back). This
   stops the auto-scroll; the times are then counted from the moment it stopped. Press
-  **Resume auto-scroll** (above the rate chart) to follow the newest data again.
+  **Resume auto-scroll** (above the rate chart) to follow the newest data again; this also
+  ends the zoom.
 The Live page has two columns. Left: what happens over time (rate, height), then where the
 body went (three maps) with one legend line under them. Right: the survey (numbers, then Save
 and Clear), then the scoring zone that the numbers count in.
@@ -172,7 +178,7 @@ and Clear), then the scoring zone that the numbers count in.
   double-click goes back to the automatic view. Zoom is only in that browser. The black dot in a small
   ring is the body now; it is drawn on top, so old points never hide it (also on the
   scoring-zone map). The blue dashed lines are the scoring zone: the four-sided area on
-  the top view, its extent and the z limits on the side views. The legend line under the
+  the top view, its extent and the z limits on the side views. The **Legend** line under the
   maps names all marks. Gray points (on the maps and the height chart) are frames outside
   the scoring zone; the ring is gray when the body is
   outside it, and "Last position" then ends with "· outside the zone".
@@ -213,7 +219,9 @@ Lost frames are found from the Motive frame times, so they show what Motive did 
 A slow network shows as a lower rate line without crosses.
 
 **Saved surveys** tab: the list of saves (newest first, with frames, lost percent and
-duration). Select one to see its charts (time from the start of the save). The buttons
+duration). Select one to see its charts (time from the start of the save). The time charts zoom
+  as on the Live tab: drag to zoom, shift+drag to move the zoomed range, double-click or
+  **Reset zoom** to see the whole save. The buttons
 **Rename**, **Download CSV** and **Delete** (asks first) act on the selected save; other
 computers have only Download CSV.
 

@@ -27,7 +27,10 @@ class Chart {
   // opts: {equal: bool (1:1 scale, for maps), xRange: [a, b] fixed, yMin, yMinSpan,
   //        xLabel, yLabel, onHover(x or null), fixed: [xmin, xmax, ymin, ymax] set by the user
   //        (null = automatic; a map with all four set shows exactly that range),
-  //        onPan(phase, dx): mouse drag; phase "move" (dx in x units since the press) or "end",
+  //        onPan(phase, dx): mouse drag (shift+drag when onSelect is set); phase "move"
+//        (dx in x units since the press) or "end",
+//        onSelect(a, b): time charts: a drag marks an x range [a, b] to zoom into (as in W&B),
+//        onReset(): double-click on a time chart (back to the full time range),
 //        zoom: maps only: mouse wheel zooms around the mouse, drag moves, double-click goes back
 //        to the automatic view; onView(zoomed) is called after each change}
   constructor(canvas, opts) {
@@ -37,6 +40,7 @@ class Chart {
     this.cursor = null;
     this.pad = {l: this.o.yLabel ? 74 : 56, r: 14, t: 10, b: this.o.xLabel ? 44 : 26};
     this.view = null;   // zoomed view {cx, cy, k}: centre (m) and metres per pixel; null = automatic
+    this.sel = null;    // x range [a, b] being marked with the mouse (onSelect), drawn as a blue band
     if (this.o.zoom) this.addZoom(canvas);
     if (this.o.onHover) {
       canvas.addEventListener("mousemove", (e) => {
@@ -47,22 +51,47 @@ class Chart {
       });
       canvas.addEventListener("mouseleave", () => this.o.onHover(null));
     }
-    if (this.o.onPan) {
+    if (this.o.onPan || this.o.onSelect) {
       // A drag starts after the mouse moved 4 px with the button down; a plain click does nothing.
-      let from = null, moved = false;
-      canvas.addEventListener("mousedown", (e) => { if (e.button === 0) { from = e.clientX; moved = false; e.preventDefault(); } });
+      // With onSelect, a drag marks an x range to zoom into and shift+drag moves in time (onPan).
+      let from = null, mode = null, moved = false;
+      const xAt = (clientX) => {   // x value under the mouse, kept inside the plot
+        const r = canvas.getBoundingClientRect(), w = r.width - this.pad.l - this.pad.r;
+        return this.x0 + Math.max(0, Math.min(w, clientX - r.left - this.pad.l)) / this.sx;
+      };
+      canvas.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || !this.sx) return;
+        mode = this.o.onSelect && !(e.shiftKey && this.o.onPan) ? "select" : this.o.onPan ? "pan" : null;
+        if (!mode) return;
+        from = e.clientX; moved = false; e.preventDefault();
+        if (mode === "select") this.selFrom = xAt(e.clientX);
+      });
       window.addEventListener("mousemove", (e) => {
         if (from === null || !this.sx) return;
         if (!moved && Math.abs(e.clientX - from) < 4) return;
         moved = true;
-        canvas.classList.add("dragging");
-        this.o.onPan("move", (e.clientX - from) / this.sx);
+        if (mode === "pan") {
+          canvas.classList.add("dragging");
+          this.o.onPan("move", (e.clientX - from) / this.sx);
+        } else {
+          this.sel = [this.selFrom, xAt(e.clientX)];
+          this.draw();
+        }
       });
       window.addEventListener("mouseup", () => {
-        if (from !== null && moved) this.o.onPan("end", 0);
-        from = null;
+        if (from !== null && moved) {
+          if (mode === "pan") this.o.onPan("end", 0);
+          else if (this.sel) {
+            const [a, b] = this.sel;
+            this.sel = null;
+            if (Math.abs(b - a) * this.sx >= 4) this.o.onSelect(Math.min(a, b), Math.max(a, b));
+            this.draw();
+          }
+        }
+        from = null; mode = null;
         canvas.classList.remove("dragging");
       });
+      if (this.o.onReset) canvas.addEventListener("dblclick", () => this.o.onReset());
     }
   }
 
@@ -341,6 +370,13 @@ class Chart {
       g.beginPath(); g.arc(cx, cy, 8.5, 0, 2 * Math.PI); g.fill();
       g.fillStyle = COLORS.pick;
       g.beginPath(); g.arc(cx, cy, 6, 0, 2 * Math.PI); g.fill();
+    }
+    if (this.sel) {   // the x range being marked to zoom into
+      const a = X(Math.min(...this.sel)), b = X(Math.max(...this.sel));
+      g.fillStyle = "rgba(31, 111, 209, 0.12)"; g.fillRect(a, p.t, b - a, h);
+      g.strokeStyle = COLORS.blue; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(Math.round(a) + 0.5, p.t); g.lineTo(Math.round(a) + 0.5, p.t + h);
+      g.moveTo(Math.round(b) + 0.5, p.t); g.lineTo(Math.round(b) + 0.5, p.t + h); g.stroke();
     }
     if (this.cursor !== null && this.cursor >= x0 && this.cursor <= x1) {
       g.strokeStyle = COLORS.ink; g.lineWidth = 1;

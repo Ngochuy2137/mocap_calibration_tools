@@ -28,24 +28,29 @@
         <div class="card-head">
           <h2>Frames received per second, 30 s window (Hz)</h2>
           <span class="paused" id="paused" hidden>
-            <span class="paused-text">Auto-scroll stopped · drag to move in time</span>
+            <span class="paused-text" id="paused-text">Auto-scroll stopped · shift+drag to move in time</span>
+            <button class="btn small reset-zoom" hidden title="Show the full time range again (or double-click the chart)">Reset zoom</button>
             <button class="btn small primary" id="btn-follow">Resume auto-scroll</button>
           </span>
         </div>
-        <canvas class="time pan" id="c-rate"></canvas>
-        <ul class="legend row-legend rate-legend">
-          <li><span class="sym dot" style="--c: var(--accent)"></span>body inside the scoring zone</li>
-          <li><span class="sym dot" style="--c: var(--outside)"></span>body outside the scoring zone</li>
-          <li><span class="sym dot" style="--c: var(--bad)"></span>no frames (0 Hz)</li>
-        </ul>
+        <canvas class="time" id="c-rate"></canvas>
+        <div class="legend-line rate-legend">
+          <span class="legend-title">Legend</span>
+          <ul class="legend row-legend">
+            <li><span class="sym dot" style="--c: var(--accent)"></span>body inside the scoring zone</li>
+            <li><span class="sym dot" style="--c: var(--outside)"></span>body outside the scoring zone</li>
+            <li><span class="sym dot" style="--c: var(--bad)"></span>no frames (0 Hz)</li>
+          </ul>
+        </div>
         <p class="note">Each dot is one sample (10 per second): the frames received in the 0.2 s
           around it, so the line ends 0.1 s before now. Each lost frame lowers a dot by 5 Hz.
-          Mouse over a time chart: values at that time on both charts. Drag left or right to look
-          at older data; this stops the auto-scroll.</p>
+          Mouse over a time chart: values at that time on both charts. Drag across a time chart to
+          zoom both charts into that time (this stops the auto-scroll); double-click or Reset zoom to
+          go back. Shift+drag left or right to look at older data.</p>
       </div>
       <div class="card">
-        <h2>Height z of the body, 30 s window (m)</h2>
-        <canvas class="time pan" id="c-z"></canvas>
+        <div class="card-head"><h2>Height z of the body, 30 s window (m)</h2><button class="btn small reset-zoom" hidden title="Show the full time range again (or double-click the chart)">Reset zoom</button></div>
+        <canvas class="time" id="c-z"></canvas>
       </div>
       <div class="maps">
         <div class="card"><div class="card-head"><h2>Top view x-y (m)</h2><button class="btn small reset-view" data-map="xy" hidden title="Back to the automatic view (or the Axes ranges)">Reset view</button><button class="btn small control axes" data-map="xy" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-xy"></canvas></div>
@@ -53,7 +58,7 @@
         <div class="card"><div class="card-head"><h2>Side view x-z (m)</h2><button class="btn small reset-view" data-map="xz" hidden title="Back to the automatic view (or the Axes ranges)">Reset view</button><button class="btn small control axes" data-map="xz" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-xz"></canvas></div>
       </div>
       <div class="card legend-card">
-        <span class="legend-title">Map points: one per frame</span>
+        <span class="legend-title">Legend</span>
         <ul class="legend row-legend">
           <li><span class="sym dot" style="--c: var(--good)"></span>frame received</li>
           <li><span class="sym hollow" style="--c: var(--bad)"></span>lost frame, estimated on a straight line</li>
@@ -136,16 +141,21 @@
         </div>
       </div>
       <div class="card">
-        <h2>Frames received per second (Hz)</h2>
+        <div class="card-head"><h2>Frames received per second (Hz)</h2><button class="btn small reset-zoom" hidden title="Show the full time range again (or double-click the chart)">Reset zoom</button></div>
         <canvas class="time" id="d-rate"></canvas>
-        <ul class="legend row-legend rate-legend">
-          <li><span class="sym dot" style="--c: var(--accent)"></span>body inside the scoring zone</li>
-          <li><span class="sym dot" style="--c: var(--outside)"></span>body outside the scoring zone</li>
-          <li><span class="sym dot" style="--c: var(--bad)"></span>no frames (0 Hz)</li>
-        </ul>
+        <div class="legend-line rate-legend">
+          <span class="legend-title">Legend</span>
+          <ul class="legend row-legend">
+            <li><span class="sym dot" style="--c: var(--accent)"></span>body inside the scoring zone</li>
+            <li><span class="sym dot" style="--c: var(--outside)"></span>body outside the scoring zone</li>
+            <li><span class="sym dot" style="--c: var(--bad)"></span>no frames (0 Hz)</li>
+          </ul>
+        </div>
+        <p class="note">Drag across a time chart to zoom both charts into that time; shift+drag moves
+          the zoomed range; double-click or Reset zoom to go back.</p>
       </div>
       <div class="card">
-        <h2>Height z of the body (m)</h2>
+        <div class="card-head"><h2>Height z of the body (m)</h2><button class="btn small reset-zoom" hidden title="Show the full time range again (or double-click the chart)">Reset zoom</button></div>
         <canvas class="time" id="d-z"></canvas>
       </div>
       <div class="maps">

@@ -36,16 +36,19 @@ window.addEventListener("hashchange", showTab);
 // ---------------------------------------------------------------- live
 const L = {epoch: 0, cursor: [0, 0, 0], log: [], gaps: [], rate: [], stats: null, fps: 120,
            history: 30, keep: 3600, msgNow: 0, msgLocal: 0, es: null, hover: null, mapsDrawn: 0,
-           // follow: the time charts scroll with the newest data. After a drag they stop:
-           // times are then shown from the moment of the stop (pausedAt), and panEnd is
-           // the right edge of the window in those times.
-           follow: true, pausedAt: 0, panEnd: 0, dragFrom: 0};
+           // follow: the time charts scroll with the newest data. After a shift+drag or a zoom
+           // they stop: times are then shown from the moment of the stop (pausedAt), and panEnd
+           // is the right edge of the window in those times. zoomed: the window is span seconds
+           // wide (a range marked with the mouse) instead of the 30 s history.
+           follow: true, pausedAt: 0, panEnd: 0, dragFrom: 0, ref: 0, zoomed: false, span: 0};
 
 function serverNow() { return L.msgNow + (performance.now() - L.msgLocal) / 1000; }
 
 function hoverLive(t) { L.hover = t; }   // drawn at the next animation frame
 
-// Drag on a time chart: stop the auto-scroll and move the 30 s window in time.
+const liveSpan = () => (L.zoomed ? L.span : L.history);   // width of the shown time window (s)
+
+// Shift+drag on a time chart: stop the auto-scroll and move the time window.
 function panLive(phase, dx) {
   if (phase !== "move") { L.dragFrom = L.panEnd; return; }
   if (L.follow) {
@@ -55,15 +58,32 @@ function panLive(phase, dx) {
   // Keep the window inside the data: not after the newest frame, not before the oldest.
   const newest = serverNow() - L.pausedAt;
   const first = Math.min(L.rate.length ? L.rate[0][0] : Infinity, L.log.length ? L.log[0][0] : Infinity);
-  const oldest = isFinite(first) ? first - L.pausedAt + L.history : newest;
+  const oldest = isFinite(first) ? first - L.pausedAt + liveSpan() : newest;
   L.panEnd = Math.min(newest, Math.max(oldest, L.dragFrom - dx));
 }
+// A range [a, b] marked on a time chart: both charts show only it. This stops the auto-scroll.
+function zoomLive(a, b) {
+  if (L.follow) { L.follow = false; L.pausedAt = L.ref; showFollow(); }   // a, b are relative to L.ref
+  L.zoomed = true; L.span = Math.max(0.05, b - a); L.panEnd = a + L.span; L.dragFrom = L.panEnd;
+  showZoom();
+}
+function resetZoomLive() {
+  if (!L.zoomed) return;
+  L.zoomed = false; L.dragFrom = L.panEnd;
+  showZoom();
+}
 function resumeFollow() {
-  L.follow = true; L.panEnd = L.dragFrom = 0;
-  showFollow();
+  L.follow = true; L.panEnd = L.dragFrom = 0; L.zoomed = false;
+  showFollow(); showZoom();
+}
+// "Reset zoom" buttons above the time charts of a tab, shown while those charts are zoomed.
+function showZoom() {
+  for (const b of document.querySelectorAll("#live button.reset-zoom")) b.hidden = !L.zoomed;
+  for (const b of document.querySelectorAll("#saved button.reset-zoom")) b.hidden = !D.win;
 }
 function showFollow() {
   $("paused").hidden = L.follow;
+  $("paused-text").textContent = "Auto-scroll stopped · shift+drag to move in time";
   live.z.o.xLabel = L.follow ? "time (s, 0 = now)" : "time (s, 0 = when you stopped the auto-scroll)";
 }
 $("btn-follow").onclick = resumeFollow;
@@ -141,8 +161,9 @@ const onView = (sec, k) => (zoomed) => {
 };
 const mapOpts = (sec, k, xl, yl) => ({equal: true, cachePoints: true, zoom: true, onView: onView(sec, k), xLabel: xl, yLabel: yl});
 const live = {
-  rate: new Chart($("c-rate"), {xRange: [-30, 0], onHover: hoverLive, onPan: panLive}),
-  z: new Chart($("c-z"), {xRange: [-30, 0], yMin: 0, yMaxAtLeast: 2, xLabel: "time (s, 0 = now)", onHover: hoverLive, onPan: panLive}),
+  rate: new Chart($("c-rate"), {xRange: [-30, 0], onHover: hoverLive, onPan: panLive, onSelect: zoomLive, onReset: resetZoomLive}),
+  z: new Chart($("c-z"), {xRange: [-30, 0], yMin: 0, yMaxAtLeast: 2, xLabel: "time (s, 0 = now)", onHover: hoverLive,
+                          onPan: panLive, onSelect: zoomLive, onReset: resetZoomLive}),
   xy: new Chart($("c-xy"), mapOpts("live", "xy", "x (m)", "y (m)")),
   yz: new Chart($("c-yz"), mapOpts("live", "yz", "y (m)", "z (m)")),
   xz: new Chart($("c-xz"), mapOpts("live", "xz", "x (m)", "z (m)")),
@@ -209,8 +230,8 @@ function timeReadouts(t, rate, zpts) {
 function drawLive() {
   if (!$("live").classList.contains("active")) return;
   // Times on the x axis are relative to ref: now, or the moment the auto-scroll stopped.
-  const ref = L.follow ? serverNow() : L.pausedAt;
-  const hi = L.follow ? 0 : L.panEnd, lo = hi - L.history;
+  const ref = L.ref = L.follow ? serverNow() : L.pausedAt;
+  const hi = L.follow ? 0 : L.panEnd, lo = hi - liveSpan();
   live.rate.o.xRange = live.z.o.xRange = [lo, hi];
   const a0 = ref + lo - 1, a1 = ref + hi + 1;
   const rate = [], zpts = [];
@@ -453,11 +474,25 @@ document.addEventListener("mousedown", (e) => {
 });
 
 // ---------------------------------------------------------------- saved surveys
-const D = {name: null, data: null, hover: null, maps: newMapStore(), dirty: true};
+// win: the time range [a, b] (s from the start) the time charts are zoomed to; null = all.
+const D = {name: null, data: null, hover: null, maps: newMapStore(), dirty: true, win: null, panFrom: null};
 function hoverDetail(t) { D.hover = t; D.dirty = true; }
+const zoomDetail = (a, b) => { D.win = [a, Math.max(b, a + 0.05)]; D.dirty = true; showZoom(); };
+const resetZoomDetail = () => { D.win = null; D.dirty = true; showZoom(); };
+const detailEnd = () => { const d = D.data; return d && d.log.length ? Math.max(d.log[d.log.length - 1][0] - d.t0, 0.5) : 1; };
+// Shift+drag on a zoomed time chart: move the zoomed range in time, inside the survey.
+function panDetail(phase, dx) {
+  if (!D.win) return;
+  if (phase !== "move") { D.panFrom = null; return; }
+  if (!D.panFrom) D.panFrom = D.win.slice();
+  const span = D.panFrom[1] - D.panFrom[0];
+  const a = Math.max(0, Math.min(detailEnd() - span, D.panFrom[0] - dx));
+  D.win = [a, a + span]; D.dirty = true;
+}
+const timeOpts = {onHover: hoverDetail, onSelect: zoomDetail, onReset: resetZoomDetail, onPan: panDetail};
 const detail = {
-  rate: new Chart($("d-rate"), {onHover: hoverDetail, yMin: 0}),
-  z: new Chart($("d-z"), {yMin: 0, yMaxAtLeast: 2, xLabel: "time from the start (s)", onHover: hoverDetail}),
+  rate: new Chart($("d-rate"), Object.assign({yMin: 0}, timeOpts)),
+  z: new Chart($("d-z"), Object.assign({yMin: 0, yMaxAtLeast: 2, xLabel: "time from the start (s)"}, timeOpts)),
   xy: new Chart($("d-xy"), mapOpts("saved", "xy", "x (m)", "y (m)")),
   yz: new Chart($("d-yz"), mapOpts("saved", "yz", "y (m)", "z (m)")),
   xz: new Chart($("d-xz"), mapOpts("saved", "xz", "x (m)", "z (m)")),
@@ -486,7 +521,7 @@ async function loadSaves() {
 }
 
 async function select(name) {
-  D.name = name; D.data = null; D.hover = null; D.dirty = true;
+  D.name = name; D.data = null; D.hover = null; D.dirty = true; D.win = null; showZoom();
   for (const li of $("save-list").children) li.classList.toggle("active", li.dataset.name === name);
   $("btn-rename").disabled = $("btn-delete").disabled = !name;
   $("btn-download").style.display = name ? "" : "none";
@@ -518,8 +553,8 @@ function drawDetail() {
     for (const c of Object.values(detail)) { c.set({}); c.draw(); }
     return;
   }
-  const t0 = d.t0, end = d.log.length ? d.log[d.log.length - 1][0] - t0 : 1;
-  detail.rate.o.xRange = detail.z.o.xRange = [0, Math.max(end, 0.5)];
+  const t0 = d.t0;
+  detail.rate.o.xRange = detail.z.o.xRange = D.win || [0, detailEnd()];
   const rate = d.rate.map((p) => [p[0] - t0, p[1]]);
   const zpts = d.log.map((p) => [p[0] - t0, p[3], colourOf(p), p[5] || 0]);
   const [rr, zr] = timeReadouts(D.hover, rate, zpts);
@@ -550,6 +585,10 @@ window.addEventListener("resize", () => { D.dirty = true; });
 // "Reset view": back to the automatic view (or the Axes ranges) of that map.
 for (const b of document.querySelectorAll("button.reset-view")) {
   b.onclick = () => (b.closest("#saved") ? detail : live)[b.dataset.map].resetView();
+}
+// "Reset zoom": the time charts of that tab show their full time range again.
+for (const b of document.querySelectorAll("button.reset-zoom")) {
+  b.onclick = () => (b.closest("#saved") ? resetZoomDetail : resetZoomLive)();
 }
 showTab();
 connect();
