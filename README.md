@@ -1,5 +1,7 @@
 # mocap_calibration_tools
 
+![The Live tab of the mocap_rate_tracking page while a box is thrown through the scoring zone](docs/images/mocap_rate_web_live.webp)
+
 This repository has a tool to check the quality of an OptiTrack Motive motion capture
 (mocap) system, so that you can adjust the camera positions and angles to get the best
 tracking in the mocap zone. While you move an object through the zone where you need
@@ -9,8 +11,8 @@ tracking, the tool shows two problems:
 - drops in the frame rate (the ideal rate is 120 Hz).
 
 It shows every frame as a point on maps of the zone. A green point means the tracking there
-is good. A red point is a lost frame. Each survey can be saved and viewed again later. A
-picture of the page is in [3.3. Read the page](#33-read-the-page).
+is good. A red point is a lost frame. Each survey can be saved and viewed again later. The
+picture above shows the page while a box is thrown through the zone.
 
 The tool reads the VRPN stream of Motive directly, so it needs no ROS.
 
@@ -144,10 +146,7 @@ it only from the mocap network, for example
 
 ### 3.3. Read the page
 
-The Saved surveys tab with one throw of the box (save `20261224_133547`). The Live tab has
-the same charts and maps:
-
-![Saved surveys tab of the mocap_rate_tracking page after one throw](docs/images/mocap_rate_web_saved.webp)
+The picture at the top of this README shows the Live tab after one throw of a box.
 
 The page has two tabs, **Live** and **Saved surveys**. The Live tab has two columns. Left:
 what happens over time (rate, height), then where the body went (three maps), then the
