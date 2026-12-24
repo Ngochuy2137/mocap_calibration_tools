@@ -1,5 +1,5 @@
 // Small canvas charts for mocap_rate_tracking (no external library, works offline).
-// A Chart draws: grid and axis ticks, lines, coloured points, crosses, a ring marker,
+// A Chart draws: grid and axis ticks, lines, coloured points, gap lines, crosses, a ring marker,
 // a dashed reference line, and a vertical mouse cursor with a value box.
 "use strict";
 
@@ -63,7 +63,7 @@ class Chart {
   }
 
   // data: {lines: [{pts: [[x, y]], color, width}], dots: [[x, y, color]], points: [[x, y, colourIndex]],
-  //        crosses: [[x, y, size]], underPoints: [[x, y]], ring: [x, y], ringColor, pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
+  //        crosses: [[x, y, size]], gapLines: [[[x, y], [x, y]]] (red, above the points), underPoints: [[x, y]], ring: [x, y], ringColor, pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
   set(data) { this.data = data; }
 
   ranges(w, h) {
@@ -229,7 +229,11 @@ class Chart {
         for (const q of pts) if (q[2] === ci) g.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
       }
     }
-    g.strokeStyle = COLORS.bad; g.lineWidth = 2;
+    g.strokeStyle = COLORS.bad; g.lineWidth = 2.5; g.lineCap = "round";
+    g.beginPath();
+    for (const [a, b] of d.gapLines || []) { g.moveTo(X(a[0]), Y(a[1])); g.lineTo(X(b[0]), Y(b[1])); }
+    g.stroke();
+    g.lineWidth = 2; g.lineCap = "butt";
     for (const q of d.crosses || []) {
       const s = 4 + Math.min(q[2], 100) * 0.08, cx = X(q[0]), cy = Y(q[1]);
       g.beginPath(); g.moveTo(cx - s, cy - s); g.lineTo(cx + s, cy + s); g.moveTo(cx - s, cy + s); g.lineTo(cx + s, cy - s); g.stroke();

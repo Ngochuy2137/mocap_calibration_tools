@@ -47,11 +47,11 @@
         <div class="card"><div class="card-head"><h2>Side view x-z (m)</h2><button class="btn small control axes" data-map="xz" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-xz"></canvas></div>
       </div>
       <div class="card legend-card">
-        <span class="legend-title">Map points: frames received in the last 0.25 s</span>
+        <span class="legend-title">Map points: one per frame received</span>
         <ul class="legend row-legend">
-          <li><span class="sym dot" style="--c: var(--good)"></span>95% or more</li>
-          <li><span class="sym dot" style="--c: var(--low)"></span>60–95%</li>
-          <li><span class="sym dot" style="--c: var(--bad)"></span>under 60%</li>
+          <li><span class="sym dot" style="--c: var(--good)"></span>frame on time</li>
+          <li><span class="sym gapline"></span>gap: lost frames between two points</li>
+          <li><span class="sym dot" style="--c: var(--bad)"></span>first frame after a gap</li>
           <li><span class="sym dot" style="--c: var(--outside)"></span>outside the scoring zone</li>
           <li><span class="sym dot" style="--c: var(--paused)"></span>added while paused</li>
           <li><span class="sym cross">✕</span>last point before a gap</li>

@@ -72,7 +72,7 @@ $("btn-follow").onclick = resumeFollow;
 const MAPS = [["xy", 1, 2], ["yz", 2, 3], ["xz", 1, 3]];
 function newMapStore() {
   const st = {};
-  for (const [k] of MAPS) st[k] = {pts: [], up: [], cr: [], b: [Infinity, -Infinity, Infinity, -Infinity]};
+  for (const [k] of MAPS) st[k] = {pts: [], up: [], cr: [], gl: [], b: [Infinity, -Infinity, Infinity, -Infinity]};
   return st;
 }
 // Same test as in_zone in core.py: inside the four-sided area and the z range (no zone: everywhere).
@@ -125,7 +125,10 @@ function addToMaps(st, log, gaps, pauses) {
     };
     for (const q of log) { m.pts.push([q[i], q[j], colourOf(q)]); grow(q[i], q[j]); }
     for (const q of held) { m.up.push([q[i], q[j]]); grow(q[i], q[j]); }
-    for (const q of gaps) { m.cr.push([q[i], q[j], q[4]]); grow(q[i], q[j]); }
+    for (const q of gaps) {   // [t, x, y, z, lost, x2, y2, z2]: a red line across the gap
+      m.cr.push([q[i], q[j], q[4]]); grow(q[i], q[j]);
+      if (q.length > 7) m.gl.push([[q[i], q[j]], [q[i + 4], q[j + 4]]]);
+    }
   }
 }
 let LM = newMapStore();
@@ -248,7 +251,7 @@ function drawMaps(charts, st, last, hover) {
       if (r) pick = [r[i], r[j]];
       readout = `t ${num(hover.t, 2)} s   ` + (r ? `${AXIS_NAME[i]} ${num(r[i], 2)}  ${AXIS_NAME[j]} ${num(r[j], 2)} m` : "no frame");
     }
-    charts[k].set({points: st[k].pts, underPoints: st[k].up, crosses: st[k].cr, bounds: b, ring: last ? [last[i], last[j]] : null, poly, rect,
+    charts[k].set({points: st[k].pts, underPoints: st[k].up, crosses: st[k].cr, gapLines: st[k].gl, bounds: b, ring: last ? [last[i], last[j]] : null, poly, rect,
                    ringColor: last && !inZone(ZONE, last[1], last[2], last[3]) ? POINT_COLORS[3] : null,
                    pick, readout, showReadout: !!hover});
     charts[k].draw();

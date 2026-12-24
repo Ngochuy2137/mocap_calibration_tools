@@ -4,9 +4,10 @@ Walk around the capture area with the rigid body (for example the box). The wind
 - the frame rate over the last 30 s (expected: the Motive frame rate, 120 Hz);
 - under it, on the same time axis, the height z of the body, coloured like the maps;
 - the current state: rate, frames lost, last position;
-- three maps of the path (top view x-y, side views y-z and x-z). Each point is coloured by
-  the share of frames received around it: good (95% or more), low (60 to 95%), bad (under
-  60%). A cross marks the last position seen before a gap; a bigger cross is a longer gap.
+- three maps of the path (top view x-y, side views y-z and x-z). Each frame received is a
+  green point. A gap (lost frames) is a red line from the last point before it to the first
+  point after it; that first point is red. A cross also marks the last point before a gap;
+  a bigger cross is a longer gap.
 So the maps show which parts of the area the cameras do not cover well.
 
 Move the mouse over the rate chart or the height chart: a vertical line marks that time on
@@ -44,8 +45,7 @@ ROOT = Path(__file__).resolve().parent.parent
 INK, INK2, GRID = "#191919", "#666666", "#e5e5e5"
 BLUE = "#257de0"
 BUTTON_EDGE = "#767676"
-GOOD, LOW, BAD = "#0aac23", "#fbb315", "#dc3c3d"
-QUALITY_WINDOW = 0.25   # s: share of frames received in this window gives the colour of a point
+GOOD, BAD = "#0aac23", "#dc3c3d"   # point colours: on time, or first frame after a gap
 RATE_WINDOW = 0.5       # s: the rate line is the number of frames received in this window
 HISTORY = 30.0          # s shown in the rate chart
 
@@ -94,7 +94,6 @@ class Survey:
 
     def __init__(self, fps):
         self.period = 1.0 / fps
-        self.recent_stamps = collections.deque()
         self.recv = collections.deque()
         self.rate_t, self.rate_hz = collections.deque(), collections.deque()
         self.last = None
@@ -103,11 +102,9 @@ class Survey:
 
     def clear(self):
         """Forget the old data: maps, counts and rate chart. The CSV file keeps every frame."""
-        self.points = {GOOD: [], LOW: [], BAD: []}
-        self.gaps = []   # (x, y, z, lost frames)
+        self.points = {GOOD: [], BAD: []}
+        self.gaps = []   # (x, y, z, lost frames, x2, y2, z2): last frame before, first frame after
         self.frames = self.lost = 0
-        self.first = None
-        self.recent_stamps.clear()
         self.rate_t.clear()
         self.rate_hz.clear()
         self.height = collections.deque()   # (receive time, z, colour) over the last HISTORY s
@@ -115,20 +112,14 @@ class Survey:
     def add(self, rows):
         for r in rows:
             stamp, recv, pos = r[0], r[1], r[2:5]
+            colour = GOOD
             if self.last is not None:
                 gap = stamp - self.last[0]
                 if gap > 1.5 * self.period:
                     n = int(round(gap / self.period - 1))
                     self.lost += n
-                    self.gaps.append((*self.last[2:5], n))
-            self.recent_stamps.append(stamp)
-            while self.recent_stamps and self.recent_stamps[0] <= stamp - QUALITY_WINDOW:
-                self.recent_stamps.popleft()
-            if self.first is None:
-                self.first = stamp
-            span = min(QUALITY_WINDOW, stamp - self.first + self.period)  # shorter window at the start
-            share = len(self.recent_stamps) * self.period / span
-            colour = GOOD if share >= 0.95 else LOW if share >= 0.6 else BAD
+                    self.gaps.append((*self.last[2:5], n, *pos))   # before it, lost, after it
+                    colour = BAD
             self.points[colour].append(pos)
             self.recv.append(recv)
             self.height.append((recv, pos[2], colour))
@@ -150,6 +141,7 @@ class Survey:
 
 
 def build_window(plt, args):
+    from matplotlib.collections import LineCollection
     # The keys c and s belong to this tool: remove them from the matplotlib default keys
     # ("back" and "save figure"), so one key press does not do two things.
     for key, name in (("c", "keymap.back"), ("s", "keymap.save")):
@@ -204,22 +196,23 @@ def build_window(plt, args):
         ax.set_title(title)
         ax.set_xlabel("xyz"[i] + " (m)")
         ax.set_ylabel("xyz"[j] + " (m)")
-        dots = {c: ax.scatter([], [], s=10 * m * m, color=c, lw=0) for c in (GOOD, LOW, BAD)}
+        dots = {c: ax.scatter([], [], s=10 * m * m, color=c, lw=0) for c in (GOOD, BAD)}
+        lines = ax.add_collection(LineCollection([], colors=BAD, linewidths=2.5 * m))
         cross = ax.scatter([], [], marker="x", color=BAD, lw=2)
         (now,) = ax.plot([], [], "o", ms=14 * m, mfc="none", mec=INK, mew=2 * m)
-        artists.append((ax, i, j, dots, cross, now))
+        artists.append((ax, i, j, dots, lines, cross, now))
     # Legend with small, equal-size symbols (the map symbols themselves are bigger or smaller).
     from matplotlib.lines import Line2D
     dot = dict(marker="o", ls="none", ms=8 * m, mew=0)
-    handles = [Line2D([], [], color=GOOD, label="95% or more", **dot),
-               Line2D([], [], color=LOW, label="60-95%", **dot),
-               Line2D([], [], color=BAD, label="under 60%", **dot),
+    handles = [Line2D([], [], color=GOOD, label="frame on time", **dot),
+               Line2D([], [], color=BAD, lw=2.5 * m, label="gap: lost frames"),
+               Line2D([], [], color=BAD, label="first frame after a gap", **dot),
                Line2D([], [], marker="x", ls="none", ms=9 * m, mew=2 * m, color=BAD, label="last point before a gap"),
                Line2D([], [], marker="o", ls="none", ms=9 * m, mfc="none", mec=INK, mew=1.5 * m, label="body now")]
     # The legend sits in the state panel, so it does not cover the small maps.
     ax_state.legend(handles=handles, loc="upper left", bbox_to_anchor=(0, 0.6), fontsize=f, frameon=True, framealpha=0.85,
-                    title="Frames received (last 0.25 s)", title_fontsize=f, alignment="left")
-    fig.text(0.01, 0.005, "Point colour = share of frames received in the last 0.25 s. Keys: c = clear, "
+                    title="Frames received", title_fontsize=f, alignment="left")
+    fig.text(0.01, 0.005, "One point per frame; red lines are gaps. Keys: c = clear, "
              "s = save. Mouse over a time chart = values at that time. Close the window to stop.",
              fontsize=f - 1, color=INK2)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
@@ -299,11 +292,12 @@ def draw(survey, now, hz, lines, state, artists, fps):
         a = np.array(pts) if pts else np.zeros((0, 3))
         every.append(a)
     allp = np.vstack(every + [np.zeros((0, 3))])
-    gaps = np.array(survey.gaps) if survey.gaps else np.zeros((0, 4))
-    for ax, i, j, dots, cross, nowmark in artists:
+    gaps = np.array(survey.gaps) if survey.gaps else np.zeros((0, 7))
+    for ax, i, j, dots, lines, cross, nowmark in artists:
         for (c, d), a in zip(dots.items(), every):
             step = 3 if c == GOOD and len(a) > 6000 else 1
             d.set_offsets(a[::step, [i, j]] if len(a) else np.zeros((0, 2)))
+        lines.set_segments([[(g[i], g[j]), (g[4 + i], g[4 + j])] for g in gaps])
         cross.set_offsets(gaps[:, [i, j]] if len(gaps) else np.zeros((0, 2)))
         cross.set_sizes(30 + 4 * np.minimum(gaps[:, 3], 100) if len(gaps) else [])
         if survey.last is not None:

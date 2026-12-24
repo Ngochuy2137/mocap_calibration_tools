@@ -155,9 +155,9 @@ it only from the mocap network, for example
 - **Frames received per second:** a 30 s window, one dot per sample (10 per second). The
   dots should stay on the dashed line (the Motive frame rate). A drop means Motive lost
   the body; red dots mean no frames at all (0 Hz).
-- **Height z of the body:** on the same time axis. Each point is coloured by the share of
-  frames received in the 0.25 s before it: green 95% or more, yellow 60-95%, red under
-  60%. A hole is a time with no frames.
+- **Height z of the body:** on the same time axis, one point per frame. A green point
+  came on time; a red point is the first frame after lost frames. A hole is a time with
+  no frames.
 - **Mouse on a time chart:** a vertical line marks that time on both charts, and the
   lower left corner shows the rate and the height at that time.
 - **Drag a time chart left or right** to look at older data (up to 1 hour back). This
@@ -168,8 +168,10 @@ body went (three maps) with one legend line under them. Right: the survey (numbe
 and Clear), then the scoring zone that the numbers count in.
 
 - **Three small maps** (top view x-y, side views y-z and x-z, 1:1 scale; each axis is named):
-  where the body went since the last clear, with the same colours. A red cross is the last
-  position seen before a gap; a bigger cross is a longer gap. The black dot in a small
+  where the body went since the last clear, one point per frame. Green points came on time.
+  A gap (lost frames) is a red line from the last position seen before it to the first
+  position after it; that first point is red. A red cross also marks the last position
+  before a gap; a bigger cross is a longer gap. The black dot in a small
   ring is the body now; it is drawn on top, so old points never hide it (also on the
   scoring-zone map). The blue dashed lines are the scoring zone: the four-sided area on
   the top view, its extent and the z limits on the side views. The legend line under the
@@ -205,8 +207,8 @@ and Clear), then the scoring zone that the numbers count in.
   shows the numbers of the whole space.
 
 Walk slowly with the rigid body through the whole area you need, at every height you need
-(for a thrown box: also low, near the floor, where it is caught). Areas with yellow or red
-points and crosses are covered badly: turn or move cameras toward them, or add markers to
+(for a thrown box: also low, near the floor, where it is caught). Areas with red lines,
+red points and crosses are covered badly: turn or move cameras toward them, or add markers to
 the body, then press Clear and walk the area again.
 
 Lost frames are found from the Motive frame times, so they show what Motive did not send.
@@ -298,11 +300,12 @@ Close the window, or press Ctrl+C in the terminal, to stop.
 - **Top right, state:** `OK`, `LOW RATE` (under 95% of the frame rate) or `NO DATA` (no
   frame for more than 0.2 s), the frames and lost frames so far, and the last position.
 - **Bottom, three small maps (help only; the two time charts are the main view):** the path seen from the top (x-y) and from two sides (y-z, x-z).
-  Each point is coloured by the share of frames received in the 0.25 s before it: green
-  95% or more, yellow 60-95%, red under 60%. A red cross is the last position seen before
-  a gap; the longer the gap, the bigger the cross. The black circle is the body now.
+  One point per frame: green if it came on time. A gap (lost frames) is a red line from
+  the last position seen before it to the first position after it; that first point is
+  red. A red cross also marks the last position before a gap; the longer the gap, the
+  bigger the cross. The black circle is the body now.
 
-Areas with yellow or red points and crosses are covered badly: turn or move cameras
+Areas with red lines, red points and crosses are covered badly: turn or move cameras
 toward them, or add markers to the body, then press `c` and walk the area again.
 
 Lost frames are found from the Motive frame times, so they show what Motive did not

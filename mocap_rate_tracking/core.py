@@ -3,7 +3,9 @@
 A frame is one row: stamp, receive, x, y, z, qx, qy, qz, qw
   stamp    time Motive took the frame (s, Motive PC clock)
   receive  time this computer got it (s, monotonic clock of this computer)
-A frame is lost when two stamps are more than 1.5 frame periods apart.
+A frame is lost when two stamps are more than 1.5 frame periods apart. The time between
+those two frames is a gap: the maps draw it as a red line from the last frame before it to
+the first frame after it, and that first frame is a red point. Other points are green.
 
 Scoring zone: {"quad": [[x, y] x 4], "z": [min, max]} (metres; z optional, null = no limit).
 The quad is a four-sided area on the floor (top view x-y). The numbers of the survey (frames,
@@ -17,8 +19,7 @@ import subprocess
 import threading
 import time
 
-GOOD, LOW, BAD = 0, 1, 2   # colour of a point: share of frames received around it
-QUALITY_WINDOW = 0.25      # s: the share is measured over this window
+GOOD, BAD = 0, 2           # colour of a point: green, or red if frames were lost just before it
 RATE_WINDOW = 0.5          # s: the rate is the number of frames received in this window
 HISTORY = 30.0             # s of rate history kept for the live chart
 
@@ -40,10 +41,6 @@ def in_zone(zone, x, y, z):
     return inside
 
 
-def colour_of(share):
-    return GOOD if share >= 0.95 else LOW if share >= 0.6 else BAD
-
-
 class Survey:
     """Frames since the last clear, with lost frames, gaps, point colours and the rate."""
 
@@ -57,35 +54,32 @@ class Survey:
         self.epoch += 1            # clients reload everything when this changes
         self.rows = []             # raw frames, for saving
         self.log = []              # [receive, x, y, z, colour] per frame
-        self.gaps = []             # [receive, x, y, z, lost frames]: last frame before a gap
+        # [receive, x, y, z, lost frames, x2, y2, z2] per gap: the last frame before it (receive,
+        # x, y, z) and the first frame after it (x2, y2, z2)
+        self.gaps = []
         self.rate = collections.deque()   # [time, Hz]
         self.frames = self.lost = 0
         self.zframes = self.zlost = self.zgaps = 0   # inside the scoring zone
-        self.first = self.last = None
-        self._recent = collections.deque()
+        self.last = None
         self._recv = collections.deque()
 
     def add(self, row):
         stamp, recv, x, y, z = row[:5]
         inside = in_zone(self.zone, x, y, z)
+        colour = GOOD
         if self.last is not None:
             gap = stamp - self.last[0]
             if gap > 1.5 * self.period:
                 n = int(round(gap / self.period - 1))
                 self.lost += n
-                self.gaps.append([self.last[1], *self.last[2:5], n])
+                self.gaps.append([self.last[1], *self.last[2:5], n, x, y, z])
+                colour = BAD
                 if inside or in_zone(self.zone, *self.last[2:5]):
                     self.zlost += n
                     self.zgaps += 1
         if inside:
             self.zframes += 1
-        self._recent.append(stamp)
-        while self._recent and self._recent[0] <= stamp - QUALITY_WINDOW:
-            self._recent.popleft()
-        if self.first is None:
-            self.first = stamp
-        span = min(QUALITY_WINDOW, stamp - self.first + self.period)   # shorter window at the start
-        self.log.append([recv, x, y, z, colour_of(len(self._recent) * self.period / span)])
+        self.log.append([recv, x, y, z, colour])
         self.rows.append(row)
         self._recv.append(recv)
         self.frames += 1

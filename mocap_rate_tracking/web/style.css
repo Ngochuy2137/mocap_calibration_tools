@@ -134,6 +134,7 @@ canvas.map { height: 260px; }
 .sym { width: 16px; text-align: center; flex: none; }
 .sym.dot::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .sym.cross { color: var(--bad); font-weight: 700; }
+.sym.gapline::before { content: ""; display: inline-block; width: 16px; border-top: 3px solid var(--bad); border-radius: 2px; vertical-align: middle; }
 .sym.ring::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink);
   background: radial-gradient(circle, var(--ink) 0 2.5px, #fff 3px); }
 .note { color: var(--ink2); font-size: 0.9rem; margin: 10px 0 0; }
