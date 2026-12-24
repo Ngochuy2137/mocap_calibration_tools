@@ -2,7 +2,6 @@
 :root {
   --pick: #8e3fd6;
   --outside: #b4b8be;
-  --paused: rgba(150, 155, 162, 0.35);
   --bg: #f4f5f7;
   --card: #ffffff;
   --ink: #191919;
@@ -148,6 +147,8 @@ canvas.map { height: 260px; }
 .row input.grow { flex: 1; min-width: 0; }
 .row .btn { white-space: nowrap; }
 .note.paused-note { color: var(--accent); font-weight: 600; }
+.sub.paused-tag { color: var(--accent); font-weight: 600; }
+.sym.band::before { content: ""; display: inline-block; width: 16px; height: 10px; background: rgba(120, 126, 134, 0.18); vertical-align: middle; }
 .legend.row-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .sym.zline::before { content: ""; display: inline-block; width: 16px; border-top: 2px dashed var(--accent); vertical-align: middle; }
 .btn.grow { flex: 1; }

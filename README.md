@@ -247,11 +247,11 @@ Buttons:
   want one (letters, digits, `.`, `_`, `-`); without a name the folder is `<date>_<time>`.
 - **Clear old data** (key `c`): starts a new survey. Frames that were not saved are
   dropped, so press Save first if you want to keep them.
-- **Pause map points** (key `p`): new points are drawn faded gray, below the points already
-  on the maps, so they never cover them. **Resume map points** draws points normally again;
-  the points from the paused time stay faded (gaps from that time get no cross). This
-  changes only the maps in that browser; the numbers and the saved data still count every
-  frame.
+- **Pause scoring** (key `p`): stops counting. Frames that arrive while paused are not
+  drawn on the maps, not counted and not saved; the rate line and the status still show
+  them. "Scoring paused" shows under the buttons, for every browser. **Resume scoring**
+  counts again, and the paused time is not counted as lost frames. Use it to carry the
+  body out of the area or to rest without spoiling the survey.
 
 **Scoring zone** (right, below the survey): a four-sided area on the floor, and if set a z
 range. The survey numbers (here and in saved surveys) count only the frames inside it; a
@@ -272,7 +272,8 @@ cable they should be near 0; on Wi-Fi they show how often and how long frames ar
 **Saved surveys** tab: the list of saves (newest first, with the object, frames, lost
 percent and duration). Select one to see its charts, with the time from the start of the
 save. The charts and maps work as on the Live tab; on a zoomed time chart, shift+drag
-moves the zoomed range. The buttons **Rename**, **Download CSV** and **Delete** (asks first) act on
+moves the zoomed range. Times when scoring was paused are gray bands on the time charts, with
+no rate dots. The buttons **Rename**, **Download CSV** and **Delete** (asks first) act on
 the selected save.
 
 ### 2.4. Saved files

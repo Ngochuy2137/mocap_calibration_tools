@@ -8,8 +8,8 @@ const COLORS = {ink: "#191919", ink2: "#5c5c5c", grid: "#e9ebee", axis: "#b9bdc3
                 pick: "#8e3fd6"};
 // point colours by index: 0 good, 1 low, 2 bad, 3 outside the scoring zone (gray)
 const POINT_COLORS = [COLORS.good, COLORS.low, COLORS.bad, "#b4b8be"];
-// points added while the maps were paused: faded gray, drawn below all other points
-const PAUSED_COLOR = "rgba(150, 155, 162, 0.18)";
+// x ranges drawn as light gray bands behind the data (for example: scoring paused)
+const BAND_COLOR = "rgba(120, 126, 134, 0.18)";
 
 function niceStep(span, target) {
   const raw = span / Math.max(1, target);
@@ -136,7 +136,7 @@ class Chart {
 
   // data: {lines: [{pts: [[x, y]], color, width}], dots: [[x, y, color]], points: [[x, y, colourIndex]],
   //        points: a 4th value 1 draws the point hollow (estimated, for a lost frame),
-//        crosses: [[x, y, size]], gapLines: [[[x, y], [x, y]]] (dashed red, above the points), underPoints: [[x, y]], ring: [x, y], ringColor, pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
+//        crosses: [[x, y, size]], gapLines: [[[x, y], [x, y]]] (dashed red, above the points), bands: [[x0, x1]] (gray, behind), ring: [x, y], ringColor, pick: [x, y], showReadout, hline: {y, label}, readout: "text"}
   set(data) { this.data = data; }
 
   ranges(w, h) {
@@ -242,6 +242,8 @@ class Chart {
     g.save();
     g.beginPath(); g.rect(p.l, p.t - 2, w + 2, h + 4); g.clip();
     const d = this.data;
+    g.fillStyle = BAND_COLOR;
+    for (const [a, b] of d.bands || []) g.fillRect(X(a), p.t, X(b) - X(a), h);
     if (d.hline) {
       g.setLineDash([5, 4]); g.strokeStyle = COLORS.ink2; g.lineWidth = 1;
       g.beginPath(); g.moveTo(p.l, Y(d.hline.y)); g.lineTo(p.l + w, Y(d.hline.y)); g.stroke();
@@ -271,15 +273,14 @@ class Chart {
       g.beginPath(); g.arc(X(q[0]), Y(q[1]), 2.5, 0, 2 * Math.PI); g.fill();
     }
     const r = this.o.pointSize || 2.2;
-    const pts = d.points || [], under = d.underPoints || [];
+    const pts = d.points || [];
     if (this.o.cachePoints) {
-      // Points are kept on second canvases, one per list: "under" (points added while the maps
-      // were paused, faded gray) below "main". Only new points are drawn, unless the axes, the
-      // size or the list changed. The caller appends to the same arrays.
+      // Points are kept on a second canvas. Only new points are drawn, unless the axes, the
+      // size or the list changed. The caller appends to the same array.
       const key = [c.width, c.height, x0, x1, y0, y1].join(",");
       this.layers = this.layers || {};
       g.setTransform(1, 0, 0, 1, 0, 0);
-      for (const [name, list, style] of [["under", under, PAUSED_COLOR], ["main", pts, null]]) {
+      for (const [name, list, style] of [["main", pts, null]]) {
         const ly = this.layers[name] || (this.layers[name] = {cv: document.createElement("canvas")});
         if (ly.key !== key || ly.pts !== list || ly.drawn > list.length) {
           ly.cv.width = c.width; ly.cv.height = c.height;
@@ -301,8 +302,6 @@ class Chart {
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
     } else {
-      g.fillStyle = PAUSED_COLOR;
-      for (const q of under) g.fillRect(X(q[0]) - r, Y(q[1]) - r, 2 * r, 2 * r);
       g.lineWidth = 1.3;
       for (const ci of [3, 0, 1, 2]) {   // outside the zone first, then good; bad last (on top)
         g.fillStyle = g.strokeStyle = POINT_COLORS[ci];

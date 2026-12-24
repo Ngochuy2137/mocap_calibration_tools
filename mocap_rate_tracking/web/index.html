@@ -64,7 +64,6 @@
           <li><span class="sym hollow" style="--c: var(--bad)"></span>lost frame, estimated on a straight line</li>
           <li><span class="sym gapline"></span>gap over 0.5 s (not estimated)</li>
           <li><span class="sym dot" style="--c: var(--outside)"></span>outside the scoring zone</li>
-          <li><span class="sym dot" style="--c: var(--paused)"></span>added while paused</li>
           <li><span class="sym cross">✕</span>last point before a gap</li>
           <li><span class="sym ring"></span>body now</li>
           <li><span class="sym dot" style="--c: var(--pick)"></span>time under the mouse</li>
@@ -84,7 +83,7 @@
                  title="The rigid body name as in Motive (case too), for example box or robot_trunk">
           <button class="btn" id="btn-body" title="Read this rigid body instead (clears the live survey)">Change object</button>
         </div>
-        <h2>Survey since the last clear <span class="sub" id="s-where">· whole space</span></h2>
+        <h2>Survey since the last clear <span class="sub" id="s-where">· whole space</span> <span class="sub paused-tag" id="s-paused" hidden>· paused</span></h2>
         <div class="stats">
           <div class="stat"><div class="label">Rate</div><div class="value" id="s-rate">–</div></div>
           <div class="stat"><div class="label">Lost frames</div><div class="value" id="s-lost">–</div></div>
@@ -101,13 +100,13 @@
           </div>
           <div class="row nowrap">
             <button class="btn control grow" id="btn-clear">Clear old data <kbd>c</kbd></button>
-            <button class="btn grow" id="btn-mappause" title="Stop or restart drawing new points normally on the maps (only on this computer)">Pause map points <kbd>p</kbd></button>
+            <button class="btn control grow" id="btn-pause" title="Stop or restart counting frames in the survey (for every browser)">Pause scoring <kbd>p</kbd></button>
           </div>
         </div>
         <p class="note view-only-note">View only. Save and Clear work only on the computer that runs the tool.</p>
-        <p class="note control">Save keeps the frames since the last clear. Clear starts a new survey; frames not saved are dropped.</p>
-        <p class="note">Pause map points: new points are drawn faded gray, below the points already on the maps (only on this computer; the numbers still count).</p>
-        <p class="note paused-note" id="mappause-note" hidden>Paused since you pressed the button. Press Resume map points to draw points normally again.</p>
+        <p class="note control">Save keeps the frames since the last clear. Clear starts a new survey; frames not saved are dropped.
+          Pause scoring stops counting: frames that arrive are not drawn on the maps, counted or saved (the rate line still shows them).</p>
+        <p class="note paused-note" id="pause-note" hidden>Scoring paused: frames are not counted or saved. Press Resume scoring to count again; the paused time is not counted as lost frames.</p>
       </div>
       <div class="card">
         <h2>Scoring zone <span class="sub">· top view x-y (m)</span></h2>
@@ -157,6 +156,7 @@
             <li><span class="sym dot" style="--c: var(--accent)"></span>body inside the scoring zone</li>
             <li><span class="sym dot" style="--c: var(--outside)"></span>body outside the scoring zone</li>
             <li><span class="sym dot" style="--c: var(--bad)"></span>no frames (0 Hz)</li>
+            <li id="d-paused-legend" hidden><span class="sym band"></span>scoring paused</li>
           </ul>
         </div>
         <p class="note">Drag across a time chart to zoom both charts into that time; shift+drag moves
