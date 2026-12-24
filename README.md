@@ -8,7 +8,8 @@ tracking in the mocap zone. While you move an object through the zone where you 
 tracking, the tool shows two problems:
 
 - signal gaps: frames that Motive did not send;
-- drops in the frame rate (the ideal rate is 120 Hz).
+- drops in the frame rate (the ideal rate is 120 Hz);
+- late frames: frames that arrive late because of the network (for example Wi-Fi).
 
 It shows every frame as a point on maps of the zone. A green point means the tracking there
 is good. A red point is a lost frame. Each session can be saved and viewed again later. The
@@ -133,7 +134,7 @@ The tool runs on the tool computer, which receives the Motive stream, and shows 
 Only the tool computer itself and computers of the networks in `--allow` can open it. There
 is no login:
 
-- Every computer that can open the page can use every button: Start, Save, Clear, Rename and
+- Every computer that can open the page can use every button: Start / Pause, Save data, Clear old data, Rename and
   Delete, as on the tool computer.
 - With `--view-only-others`, only the tool computer can change data. Other computers then
   only view: they see the live session and the saved sessions and can download a CSV, but the buttons
@@ -177,8 +178,8 @@ The picture at the top of this README shows the Live tab after one throw of a bo
 
 The page has two tabs, **Live** and **Saved sessions**. The Live tab has two columns. Left:
 what happens over time (rate, height), then where the body went (three maps), then the
-**Legend** of the marks. Right: the session since the last clear (numbers, Start / Pause,
-Save, Clear), then the scoring zone.
+**Legend** of the marks. Right: the session since the last clear (numbers, then the controls
+in the order you use them), then the scoring zone.
 
 **Scored frames:** a frame is scored (used in the numbers) only after **Start**, and only
 inside the scoring zone when **Score only inside the scoring zone** is on. Frames that are not scored
@@ -191,7 +192,7 @@ the frames of the last 0.5 s, so they show the newest state.
 **Object (top of the Session card, Live tab):** the rigid body that is read now. To read
 another one, type its name as in Motive (case too, for example `robot_trunk`) and press **Change object** or
 Enter. This clears the live session and goes back to Pause, so the page asks first when the
-session has scored frames that were not saved. Like Save and Clear, it is hidden on computers
+session has scored frames that were not saved. Like Save data and Clear old data, it is hidden on computers
 that may only view (with `--view-only-others`).
 
 **Frames received per second** (30 s window, one dot per sample, 10 samples per second):
@@ -245,25 +246,31 @@ since the last clear, one point per frame.
 **Session since the last clear** (right, top): rate, lost frames, frames scored, gaps, late
 frames and last position. Lost frames, frames, gaps and late frames are scored numbers. A late
 frame is not lost, but it arrived more than 1.5 frame periods after the frame before; "max" is
-its longest delay. Buttons:
+its longest delay. Below the numbers are the controls, from top to bottom:
 
-- **Start** / **Pause** (key `p`): starts or pauses scoring, for every browser. The line next
-  to it shows the state: "Paused: not scoring", "Started: waiting for the box to enter the
-  zone" (only when the zone is used) or "Scoring". The page opens paused. The paused time is
-  never scored as lost frames.
-- **Save data** (key `s`): saves the frames since the last clear, scored or not, with the
-  zone of the session. Type a name first if you want one (letters, digits, `.`, `_`, `-`);
-  without a name the folder is `<date>_<time>`.
-- **Clear old data** (key `c`): starts a new session; Start / Pause stays as it is. Frames
-  that were not saved are dropped, so press Save first if you want to keep them.
+1. **Score only inside the scoring zone** (switch): on, only frames inside the zone are
+   scored; a gap is scored when the frame before or after it is inside. Off, the zone is kept
+   but the whole space is scored. It is grayed while the zone is locked (see below).
+2. **Scoring state:** gray "Paused: not scoring", amber "Started: waiting for the box to enter
+   the zone" (only when the zone is used) or green "Scoring". The top bar shows the same state.
+3. **Start** (blue) / **Pause** (red), key `p`: starts or pauses scoring, for every browser.
+   The page opens paused. The paused time is never scored as lost frames.
+4. **Save name** (optional): letters, digits, `.`, `_`, `-`; without a name the folder is
+   `<date>_<time>`.
+5. **Save data** (key `s`): saves the frames since the last clear, scored or not, with the zone
+   of the session. **Clear old data** (key `c`): starts a new session; Start / Pause stays as
+   it is. Frames that were not saved are dropped, so press Save data first if you want to keep
+   them.
+
+A typical use: set the zone, press Start, throw or carry the body through the zone a few
+times, press Pause, type a name, press Save data, then Clear old data for the next session.
 
 **Scoring zone** (right, below the session): a four-sided area on the floor, and if set a z
 range. Drag the corners 1-4 on its map, or type the corners and z in the table, then press
 **Save zone**. The small red (+x) and green (+y) arrows mark the centre of the zone.
 
-- **Score only inside the scoring zone** (switch above Start, in the Session card): on, only frames inside the zone are scored; a gap
-  is scored when the frame before or after it is inside. Off, the zone is kept but the whole
-  space is scored.
+- Whether the zone is used is set by the switch **Score only inside the scoring zone** in the
+  Session card (above).
 - **One zone per session:** the zone and the switch can change only before the first Start
   of the session. After that the editor is locked; to change the zone, save the session,
   press Pause and Clear, then change it.
@@ -273,7 +280,8 @@ range. Drag the corners 1-4 on its map, or type the corners and z in the table, 
 **How to check the coverage:** press Start, then walk slowly with the rigid body through the whole area you need, at
 every height you need (also low, near the floor, if objects are caught or land there).
 Areas with red hollow points, dashed red lines and crosses are covered badly: turn or move
-cameras toward them, or add markers to the body, then press Clear and walk the area again.
+cameras toward them, or add markers to the body, then press Clear old data and walk the area
+again.
 Lost frames are found from the Motive frame times, so they show what Motive did not send.
 A slow network shows as a lower rate line without lost frames, and as late frames: on a
 cable they should be near 0; on Wi-Fi they show how often and how long frames arrive late.
@@ -309,7 +317,7 @@ Each save is a folder `recordings/saves/<name>/` (not in git):
 | The page stays at `NO DATA` or `WAITING` | In Motive: VRPN streaming is on and the rigid body is active and seen by the cameras. The `--body` name matches the name in Motive exactly (case too). `--server` is the IP address of the Motive PC. This computer can reach it: `ping <Motive PC IP>`. |
 | Another computer gets "403 Forbidden" | Its address is not in `--allow`. Add its network, for example `--allow 192.168.1.0/24`. |
 | `NO DATA`, but Motive shows the body tracked (for example after cameras were switched to MJPEG and back) | The VRPN sender of Motive is stuck. In Motive, open View → Data Streaming Pane and turn **Broadcast VRPN Data** off and on. If that does not help, save the project and restart Motive. |
-| The buttons Save, Clear, Rename and Delete are missing ("View only") | The tool was started with `--view-only-others`, and this is not the tool computer. Use the page on the tool computer to change data. |
+| The buttons Start / Pause, Save data, Clear old data, Rename and Delete are missing ("View only") | The tool was started with `--view-only-others`, and this is not the tool computer. Use the page on the tool computer to change data. |
 | Another computer cannot open the page at all | A firewall on the tool computer blocks port 8780 (section 2.2), or the computer is not in the mocap network. |
 
 ## 3. mocap_record (record on any computer)
