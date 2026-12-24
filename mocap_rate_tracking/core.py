@@ -86,8 +86,11 @@ class Survey:
         self.hz = 0.0              # rate of the last STATUS_WINDOW s
         self._recv = collections.deque()
 
-    def add(self, row):
-        stamp, recv, x, y, z = row[:5]
+    def add(self, row, recv=None):
+        """Add one frame. recv, if given, is the real receive time, used only for late frames
+        (replay puts the stamp in row[1], so the maps and the rate line use the Motive clock)."""
+        stamp, x, y, z = row[0], *row[2:5]
+        recv = row[1] if recv is None else recv
         inside = in_zone(self.zone, x, y, z)
         colour = GOOD
         if self.last is not None:
@@ -102,7 +105,7 @@ class Survey:
                     self.zlost += n
                     self.zgaps += 1
             else:
-                delay = late_delay(self.last, row, self.period)
+                delay = late_delay(self._last_times, (stamp, recv), self.period)
                 if delay:
                     self.late += 1
                     self.late_max = max(self.late_max, delay)
@@ -111,11 +114,12 @@ class Survey:
                         self.zlate_max = max(self.zlate_max, delay)
         if inside:
             self.zframes += 1
-        self.log.append([recv, x, y, z, GOOD, 0])
+        self.log.append([row[1], x, y, z, GOOD, 0])
         self.rows.append((*row[:9], 0))
-        self._recv.append(recv)
+        self._recv.append(row[1])
         self.frames += 1
         self.last = row
+        self._last_times = (stamp, recv)
 
     def _fill(self, a, b, n):
         """Add n estimated rows between frames a and b: each value on a straight line between
@@ -200,7 +204,8 @@ class Survey:
 
 
 def replay(rows, fps, step=0.1, zone=None):
-    """Survey of saved frames, on the Motive clock (stamp), with a rate point every step s."""
+    """Survey of saved frames, on the Motive clock (stamp), with a rate point every step s.
+    Late frames still use the saved receive times (row[1])."""
     s = Survey(fps, history=float("inf"), zone=zone)
     if not rows:
         return s
@@ -208,17 +213,17 @@ def replay(rows, fps, step=0.1, zone=None):
     # RATE_WINDOW / 2 before the last frame (no false drop at the start and the end).
     t, end, i = rows[0][0], rows[-1][0], 0
     while i < len(rows) and rows[i][0] < t + RATE_WINDOW:   # frames of the first window
-        s.add((rows[i][0], rows[i][0], *rows[i][2:]))
+        s.add((rows[i][0], rows[i][0], *rows[i][2:]), recv=rows[i][1])
         i += 1
     t += RATE_WINDOW
     while t <= end + 1e-9:
         while i < len(rows) and rows[i][0] <= t:
-            s.add((rows[i][0], rows[i][0], *rows[i][2:]))
+            s.add((rows[i][0], rows[i][0], *rows[i][2:]), recv=rows[i][1])
             i += 1
         s.sample_rate(t)
         t += step
     for row in rows[i:]:   # frames after the last rate point
-        s.add((row[0], row[0], *row[2:]))
+        s.add((row[0], row[0], *row[2:]), recv=row[1])
     return s
 
 
