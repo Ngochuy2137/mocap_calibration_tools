@@ -219,6 +219,11 @@ as the maps (below). A hole is a gap of more than 0.5 s.
 - **Scroll back in time:** shift+drag a chart left or right (up to 1 hour back). A zoom or
   a scroll stops the auto-scroll; the times are then measured from the moment it stopped.
   **Resume auto-scroll** follows the newest data again and ends the zoom.
+- **Pause stops the scrolling too:** after **Pause**, the frames-per-second chart and the height
+  chart keep the last 30 s before Pause (times measured from the moment of Pause). The tool
+  still receives frames during the pause. **Start** makes both charts follow the newest data
+  again; the frames of the pause are then on the time axis in gray (not scored).
+  **Resume auto-scroll** shows the newest data while paused.
 
 **Three small maps** (top view x-y, side views y-z and x-z, 1:1 scale): where the body went
 since the last clear, one point per frame.

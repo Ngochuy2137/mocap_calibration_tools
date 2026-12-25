@@ -41,6 +41,9 @@ const L = {epoch: 0, cursor: [0, 0, 0], log: [], gaps: [], rate: [], stats: null
            // is the right edge of the window in those times. zoomed: the window is span seconds
            // wide (a range marked with the mouse) instead of the 30 s history.
            follow: true, pausedAt: 0, panEnd: 0, dragFrom: 0, ref: 0, zoomed: false, span: 0,
+           // byPause: the auto-scroll stopped because the session was paused; wasStarted: the
+           // last stats.started seen (to see the moment of Pause and Start)
+           byPause: false, wasStarted: undefined,
            // body: the rigid body read now; savedFrames: scored frames of this session at the last Save
            // from this page (to warn before a switch drops frames that were not saved)
            body: "", savedFrames: 0};
@@ -76,7 +79,7 @@ function resetZoomLive() {
   showZoom();
 }
 function resumeFollow() {
-  L.follow = true; L.panEnd = L.dragFrom = 0; L.zoomed = false;
+  L.follow = true; L.panEnd = L.dragFrom = 0; L.zoomed = false; L.byPause = false;
   showFollow(); showZoom();
 }
 // "Reset zoom" buttons above the time charts of a tab, shown while those charts are zoomed.
@@ -86,8 +89,19 @@ function showZoom() {
 }
 function showFollow() {
   $("paused").hidden = L.follow;
-  $("paused-text").textContent = "Auto-scroll stopped · shift+drag to move in time";
-  live.z.o.xLabel = L.follow ? "time (s, 0 = now)" : "time (s, 0 = when you stopped the auto-scroll)";
+  $("paused-text").textContent = L.byPause ? "Paused: the charts stop at the moment of Pause · shift+drag to move in time"
+                                           : "Auto-scroll stopped · shift+drag to move in time";
+  live.z.o.xLabel = L.follow ? "time (s, 0 = now)" : L.byPause ? "time (s, 0 = when Pause was pressed)" : "time (s, 0 = when you stopped the auto-scroll)";
+}
+// Pause stops the scrolling of the two time charts: they keep the last 30 s before Pause (the
+// server still receives the frames). Start makes them scroll with the newest data again; the
+// frames of the pause are then on the time axis as usual (gray: not scored). Pause or Start
+// from any browser works the same, because every page sees stats.started.
+function followStartState(on) {
+  const was = L.wasStarted; L.wasStarted = on;
+  if (was === undefined || was === on) return;   // the page just opened, or no change
+  if (!on && L.follow) { L.follow = false; L.byPause = true; L.pausedAt = serverNow(); L.panEnd = L.dragFrom = 0; showFollow(); }
+  else if (on && !L.follow) resumeFollow();
 }
 $("btn-follow").onclick = resumeFollow;
 
@@ -128,6 +142,7 @@ $("btn-start").onclick = async () => {
 const SCORING_TEXT = {paused: "Paused: not scoring", waiting: "Started: waiting for the box to enter the zone", scoring: "Scoring"};
 function showStart() {
   const s = L.stats || {}, on = !!s.started;
+  if (L.stats) followStartState(on);
   const state = s.scoring || (on ? "scoring" : "paused");
   $("btn-start").innerHTML = (on ? "❚❚ Pause" : "▶ Start") + " <kbd>p</kbd>";
   // Always filled, as in time trackers (Clockify: START blue, STOP red): blue Start, red Pause
