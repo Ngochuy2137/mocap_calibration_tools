@@ -76,7 +76,7 @@ header .spacer { flex: 1; }
 main { padding: 20px 24px; }
 .page { display: none; }
 .page.active { display: grid; gap: 20px; }
-#live.active { grid-template-columns: minmax(0, 1fr) 480px; }
+#live.active { grid-template-columns: 480px minmax(0, 1fr); }   /* controls left, charts right */
 #saved.active { grid-template-columns: 380px minmax(0, 1fr); }
 .column { display: grid; gap: 20px; align-content: start; min-width: 0; }
 .card {

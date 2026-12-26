@@ -22,58 +22,8 @@
 <main>
   <!-- ================= Live ================= -->
   <section class="page" id="live">
-    <!-- left: what the stream does over time, then where the body went -->
-    <div class="column">
-      <div class="card">
-        <div class="card-head">
-          <h2>Frames received per second, 30 s window (Hz)</h2>
-          <span class="paused" id="paused" hidden>
-            <span class="paused-text" id="paused-text">Auto-scroll stopped · shift+drag to move in time</span>
-            <button class="btn small reset-zoom" hidden title="Show the full time range again (or double-click the chart)">Reset zoom</button>
-            <button class="btn small primary" id="btn-follow">Resume auto-scroll</button>
-          </span>
-        </div>
-        <canvas class="time" id="c-rate"></canvas>
-        <div class="legend-line rate-legend">
-          <span class="legend-title">Legend</span>
-          <ul class="legend row-legend">
-            <li><span class="sym dot" style="--c: var(--accent)"></span>scored</li>
-            <li><span class="sym dot" style="--c: var(--outside)"></span>not scored (paused, or outside the zone)</li>
-            <li><span class="sym dot" style="--c: var(--bad)"></span>no frames (0 Hz)</li>
-          </ul>
-        </div>
-        <p class="note">Each dot is one sample (10 per second): the frames received in the 0.2 s
-          around it, so the line ends 0.1 s before now. Each lost frame lowers a dot by 5 Hz.
-          Mouse over a time chart: values at that time on both charts. Drag across a time chart to
-          zoom both charts into that time (this stops the auto-scroll); double-click or Reset zoom to
-          go back. Shift+drag left or right to look at older data.</p>
-      </div>
-      <div class="card">
-        <div class="card-head"><h2>Height z of the body, 30 s window (m)</h2><button class="btn small reset-zoom" hidden title="Show the full time range again (or double-click the chart)">Reset zoom</button></div>
-        <canvas class="time" id="c-z"></canvas>
-      </div>
-      <div class="maps">
-        <div class="card"><div class="card-head"><h2>Top view x-y (m)</h2><button class="btn small reset-view" data-map="xy" hidden title="Back to the automatic view (or the Axes ranges)">Reset view</button><button class="btn small control axes" data-map="xy" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-xy"></canvas></div>
-        <div class="card"><div class="card-head"><h2>Side view y-z (m)</h2><button class="btn small reset-view" data-map="yz" hidden title="Back to the automatic view (or the Axes ranges)">Reset view</button><button class="btn small control axes" data-map="yz" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-yz"></canvas></div>
-        <div class="card"><div class="card-head"><h2>Side view x-z (m)</h2><button class="btn small reset-view" data-map="xz" hidden title="Back to the automatic view (or the Axes ranges)">Reset view</button><button class="btn small control axes" data-map="xz" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-xz"></canvas></div>
-      </div>
-      <div class="card legend-card">
-        <span class="legend-title">Legend</span>
-        <ul class="legend row-legend">
-          <li><span class="sym dot" style="--c: var(--good)"></span>frame received</li>
-          <li><span class="sym hollow" style="--c: var(--bad)"></span>lost frame, estimated on a straight line</li>
-          <li><span class="sym gapline"></span>gap over 0.5 s (not estimated)</li>
-          <li><span class="sym dot" style="--c: var(--outside)"></span>not scored (paused, or outside the zone)</li>
-          <li><span class="sym cross">✕</span>last point before a gap</li>
-          <li><span class="sym ring"></span>body now</li>
-          <li><span class="sym dot" style="--c: var(--pick)"></span>time under the mouse</li>
-          <li><span class="sym zline"></span>scoring zone</li>
-        </ul>
-        <span class="note map-help">Maps: scroll to zoom, drag to move, double-click or Reset view to go back.</span>
-      </div>
-    </div>
-
-    <!-- right: the session (numbers, then Start / Save / Clear), then the zone it is scored in -->
+    <!-- left (controls on the left, as on the catch operation page): the session (numbers, then Start / Save / Clear),
+         then the zone it is scored in -->
     <div class="column">
       <div class="card" id="session-card">
         <!-- the object comes first: it decides what the session measures -->
@@ -128,6 +78,57 @@
           scoring zone" on (above Start), only frames inside it are scored; a gap is scored when the frame before or
           after it is inside. With it off, the zone is kept but the whole space is scored. A session uses one zone: the zone and that switch
           change only before its first Start. A save keeps its zone.</p>
+      </div>
+    </div>
+
+    <!-- right: what the stream does over time, then where the body went -->
+    <div class="column">
+      <div class="card">
+        <div class="card-head">
+          <h2>Frames received per second, 30 s window (Hz)</h2>
+          <span class="paused" id="paused" hidden>
+            <span class="paused-text" id="paused-text">Auto-scroll stopped · shift+drag to move in time</span>
+            <button class="btn small reset-zoom" hidden title="Show the full time range again (or double-click the chart)">Reset zoom</button>
+            <button class="btn small primary" id="btn-follow">Resume auto-scroll</button>
+          </span>
+        </div>
+        <canvas class="time" id="c-rate"></canvas>
+        <div class="legend-line rate-legend">
+          <span class="legend-title">Legend</span>
+          <ul class="legend row-legend">
+            <li><span class="sym dot" style="--c: var(--accent)"></span>scored</li>
+            <li><span class="sym dot" style="--c: var(--outside)"></span>not scored (paused, or outside the zone)</li>
+            <li><span class="sym dot" style="--c: var(--bad)"></span>no frames (0 Hz)</li>
+          </ul>
+        </div>
+        <p class="note">Each dot is one sample (10 per second): the frames received in the 0.2 s
+          around it, so the line ends 0.1 s before now. Each lost frame lowers a dot by 5 Hz.
+          Mouse over a time chart: values at that time on both charts. Drag across a time chart to
+          zoom both charts into that time (this stops the auto-scroll); double-click or Reset zoom to
+          go back. Shift+drag left or right to look at older data.</p>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Height z of the body, 30 s window (m)</h2><button class="btn small reset-zoom" hidden title="Show the full time range again (or double-click the chart)">Reset zoom</button></div>
+        <canvas class="time" id="c-z"></canvas>
+      </div>
+      <div class="maps">
+        <div class="card"><div class="card-head"><h2>Top view x-y (m)</h2><button class="btn small reset-view" data-map="xy" hidden title="Back to the automatic view (or the Axes ranges)">Reset view</button><button class="btn small control axes" data-map="xy" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-xy"></canvas></div>
+        <div class="card"><div class="card-head"><h2>Side view y-z (m)</h2><button class="btn small reset-view" data-map="yz" hidden title="Back to the automatic view (or the Axes ranges)">Reset view</button><button class="btn small control axes" data-map="yz" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-yz"></canvas></div>
+        <div class="card"><div class="card-head"><h2>Side view x-z (m)</h2><button class="btn small reset-view" data-map="xz" hidden title="Back to the automatic view (or the Axes ranges)">Reset view</button><button class="btn small control axes" data-map="xz" title="Set the axis ranges of this map">Axes</button></div><canvas class="map" id="c-xz"></canvas></div>
+      </div>
+      <div class="card legend-card">
+        <span class="legend-title">Legend</span>
+        <ul class="legend row-legend">
+          <li><span class="sym dot" style="--c: var(--good)"></span>frame received</li>
+          <li><span class="sym hollow" style="--c: var(--bad)"></span>lost frame, estimated on a straight line</li>
+          <li><span class="sym gapline"></span>gap over 0.5 s (not estimated)</li>
+          <li><span class="sym dot" style="--c: var(--outside)"></span>not scored (paused, or outside the zone)</li>
+          <li><span class="sym cross">✕</span>last point before a gap</li>
+          <li><span class="sym ring"></span>body now</li>
+          <li><span class="sym dot" style="--c: var(--pick)"></span>time under the mouse</li>
+          <li><span class="sym zline"></span>scoring zone</li>
+        </ul>
+        <span class="note map-help">Maps: scroll to zoom, drag to move, double-click or Reset view to go back.</span>
       </div>
     </div>
   </section>

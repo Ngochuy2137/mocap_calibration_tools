@@ -177,9 +177,10 @@ allow it only from the mocap network, for example
 The picture at the top of this README shows the Live tab after one throw of a box.
 
 The page has two tabs, **Live** and **Saved sessions**. The Live tab has two columns. Left:
-what happens over time (rate, height), then where the body went (three maps), then the
-**Legend** of the marks. Right: the session since the last clear (numbers, then the controls
-in the order you use them), then the scoring zone.
+the session since the last clear (numbers, then the controls in the order you use them), then
+the scoring zone. Right: what happens over time (rate, height), then where the body went
+(three maps), then the **Legend** of the marks. The controls are on the left on both demo pages
+(also on the catch operation page of `real_humanoid_catching_demo`).
 
 **Scored frames:** a frame is scored (used in the numbers) only after **Start**, and only
 inside the scoring zone when **Score only inside the scoring zone** is on. Frames that are not scored
