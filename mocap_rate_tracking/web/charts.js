@@ -36,7 +36,7 @@ class Chart {
     this.o = Object.assign({yMinSpan: 0.5}, opts || {});
     this.data = {};
     this.cursor = null;
-    this.pad = {l: this.o.yLabel ? 74 : 56, r: 14, t: 10, b: this.o.xLabel ? 44 : 26};
+    this.pad = {l: this.o.yLabel ? 82 : 62, r: 14, t: 10, b: this.o.xLabel ? 50 : 30};
     this.view = null;   // zoomed view {cx, cy, k}: centre (m) and metres per pixel; null = automatic
     this.sel = null;    // x range [a, b] being marked with the mouse (onSelect), drawn as a blue band
     if (this.o.zoom) this.addZoom(canvas);
@@ -207,7 +207,7 @@ class Chart {
     const font = Chart.font || (Chart.font = getComputedStyle(document.body).fontFamily);
 
     // grid and tick labels
-    g.font = `14px ${font}`;
+    g.font = `16px ${font}`;
     g.fillStyle = COLORS.ink2;
     g.strokeStyle = COLORS.grid;
     g.lineWidth = 1;
@@ -320,8 +320,8 @@ class Chart {
     if (d.handles) {   // corners of the zone that can be dragged, numbered 1-4
       d.handles.forEach((q, i) => {
         g.fillStyle = "#fff"; g.strokeStyle = COLORS.blue; g.lineWidth = 2.5;
-        g.beginPath(); g.arc(X(q[0]), Y(q[1]), 8, 0, 2 * Math.PI); g.fill(); g.stroke();
-        g.fillStyle = COLORS.blue; g.font = `bold 11px ${font}`; g.textAlign = "center"; g.textBaseline = "middle";
+        g.beginPath(); g.arc(X(q[0]), Y(q[1]), 10, 0, 2 * Math.PI); g.fill(); g.stroke();
+        g.fillStyle = COLORS.blue; g.font = `bold 14px ${font}`; g.textAlign = "center"; g.textBaseline = "middle";
         g.fillText(String(i + 1), X(q[0]), Y(q[1]) + 0.5);
       });
     }
@@ -338,7 +338,7 @@ class Chart {
           g.lineTo(ex - dx * 9 + dy * (5 + w / 3), ey - dy * 9 - dx * (5 + w / 3));
           g.closePath(); if (c === "#fff") g.stroke(); g.fill();
         }
-        g.font = `bold 13px ${font}`; g.textAlign = "center"; g.textBaseline = "middle";
+        g.font = `bold 16px ${font}`; g.textAlign = "center"; g.textBaseline = "middle";
         g.lineWidth = 4; g.strokeStyle = "#fff"; g.fillStyle = color;
         const lx = ex + dx * 10 + dy * 10, ly = ey + dy * 10 - dx * 10;
         g.strokeText(name, lx, ly); g.fillText(name, lx, ly);
@@ -380,12 +380,12 @@ class Chart {
     }
     g.restore();
     if ((this.cursor !== null || d.showReadout) && d.readout) {
-      g.font = `14px ${font}`;
+      g.font = `16px ${font}`;
       const tw = g.measureText(d.readout).width;
       g.fillStyle = "rgba(255,255,255,0.94)"; g.strokeStyle = COLORS.axis; g.lineWidth = 1;
-      g.beginPath(); g.roundRect(p.l + 8, p.t + h - 34, tw + 16, 26, 6); g.fill(); g.stroke();
+      g.beginPath(); g.roundRect(p.l + 8, p.t + h - 38, tw + 16, 30, 6); g.fill(); g.stroke();
       g.fillStyle = COLORS.ink; g.textAlign = "left"; g.textBaseline = "middle";
-      g.fillText(d.readout, p.l + 16, p.t + h - 21);
+      g.fillText(d.readout, p.l + 16, p.t + h - 23);
     }
   }
 }

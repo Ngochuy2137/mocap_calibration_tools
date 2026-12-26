@@ -133,7 +133,7 @@ canvas.map { height: 260px; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .stat { background: #f8f9fa; border-radius: 8px; padding: 10px 12px; }
 .stat .label { color: var(--ink2); font-size: 16px; }
-.stat .value { font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.stat .value { font-size: 27px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .stat .value small { font-size: 16px; font-weight: 500; color: var(--ink2); }
 .stat.wide { grid-column: 1 / -1; }
 #s-pos { white-space: pre; }   /* keep the spaces between x, y and z */
@@ -151,7 +151,7 @@ canvas.map { height: 260px; }
 .note.paused-note { color: var(--accent); font-weight: 600; }
 /* Start / Pause: the scoring state (same pill as the top bar), then one big button */
 .scoring-pill { justify-content: center; border-radius: 8px; }
-.btn.big { min-height: 48px; font-size: 1.0625rem; }
+.btn.big { min-height: 48px; font-size: 18px; }
 .btn.stop { background: var(--bad); border-color: var(--bad); color: #fff; }
 .btn.stop:hover { background: #b42324; }
 .btn.stop kbd { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.45); color: #fff; }

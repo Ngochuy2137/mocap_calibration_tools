@@ -606,7 +606,7 @@ async function select(name) {
     <div class="stat"><div class="label">Frames scored</div><div class="value">${s.frames}</div></div>
     <div class="stat"><div class="label">Gaps</div><div class="value">${s.gaps}</div></div>
     <div class="stat wide"><div class="label" title="Not lost, but received more than 1.5 periods after the frame before (network delay)">Late frames</div><div class="value">${lateText(s)}</div></div>
-    <div class="stat wide"><div class="label">Scored in</div><div class="value" style="font-size:1rem">${where}${used ? ` <small>(all started frames: ${s.all.lost_percent.toFixed(1)}% lost${s.all.late !== undefined ? `, ${s.all.late_percent.toFixed(1)}% late` : ""}, ${s.all.frames} frames)</small>` : ""}</div></div>`;
+    <div class="stat wide"><div class="label">Scored in</div><div class="value" style="font-size:18px">${where}${used ? ` <small>(all started frames: ${s.all.lost_percent.toFixed(1)}% lost${s.all.late !== undefined ? `, ${s.all.late_percent.toFixed(1)}% late` : ""}, ${s.all.frames} frames)</small>` : ""}</div></div>`;
   detail.rate.o.yRange = [0, d.fps * 1.25];
   D.dirty = true;
 }
